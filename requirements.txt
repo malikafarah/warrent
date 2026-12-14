@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+pydantic>=2
+lightgbm
+scikit-learn
+shap
+pyjwt[crypto]
+cryptography
+numpy
+pandas
+httpx
+playwright
+pytest

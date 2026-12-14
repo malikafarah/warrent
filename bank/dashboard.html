@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warrant · live dashboard</title>
+<style>
+  :root { --ink:#16302b; --muted:#5b6b67; --line:#d5dfdc; --accent:#0f5c4f; --bg:#f6f8f7;
+          --allow:#1d7a46; --step_up:#a26a00; --hold:#b5501d; --block:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:20px 28px 8px; } h1 { margin:0; font-size:26px; } header p { margin:4px 0 0; color:var(--muted); }
+  .bar { padding:8px 28px; } button { padding:8px 16px; font:inherit; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; padding:12px 28px 28px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; }
+  .card h2 { margin:0 0 2px; font-size:17px; } .sub { color:var(--muted); font-size:13px; margin-bottom:12px; min-height:20px; }
+  .row { display:flex; justify-content:space-between; align-items:baseline; }
+  .trust { font-size:44px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .gauge { height:8px; background:var(--bg); border-radius:4px; overflow:hidden; margin:6px 0 12px; }
+  .gauge i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+  .action { font-weight:700; padding:3px 10px; border-radius:4px; color:#fff; text-transform:uppercase; font-size:13px; white-space:nowrap; }
+  .probs { display:grid; grid-template-columns:70px 1fr 40px; gap:4px 8px; font-size:13px; align-items:center; margin:10px 0; }
+  .probs b { display:block; height:6px; background:var(--muted); border-radius:3px; transition:width .3s; }
+  ul { margin:8px 0 0; padding-left:18px; font-size:13px; } li { margin:2px 0; }
+  .wp { font-size:13px; color:var(--muted); margin-top:8px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  .events { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<header><h1>Warrant</h1><p>Who is acting, is it allowed, and what should the bank do? Sessions are scored as their events arrive.</p></header>
+<div class="bar"><button id="play">Replay the three sessions</button></div>
+<div class="grid" id="grid"></div>
+<div class="grid"><div class="card" style="grid-column:1/-1"><h2>Live sessions from the mock bank</h2>
+  <div class="sub">Open <a href="/bank" target="_blank">/bank</a> in another tab (or point a bot or agent at it); each payment appears here.</div>
+  <table><thead><tr><th>Session</th><th>Class</th><th>Trust</th><th>Action</th><th>Amount</th><th>Top reasons</th></tr></thead><tbody id="live"></tbody></table></div></div>
+<script>
+const NOW = 1.75e9 + 3600;  // demo sessions carry mandates issued at this synthetic time
+const color = (a) => `var(--${a})`;
+function card(name) {
+  const el = document.createElement("div"); el.className = "card";
+  el.innerHTML = `<h2>${name}</h2><div class="sub events">waiting</div>
+    <div class="row"><span class="trust">–</span><span class="action" style="background:#999">–</span></div>
+    <div class="gauge"><i style="width:0"></i></div><div class="probs"></div><ul></ul><div class="wp"></div>`;
+  document.getElementById("grid").appendChild(el); return el;
+}
+function render(el, r, n, total) {
+  el.querySelector(".events").textContent = `${n} / ${total} events · class ${r.class} · ${r.latency_ms} ms`;
+  el.querySelector(".trust").textContent = r.trust;
+  el.querySelector(".gauge i").style.width = r.trust + "%";
+  const a = el.querySelector(".action"); a.textContent = r.action.replace("_", "-"); a.style.background = color(r.action);
+  el.querySelector(".probs").innerHTML = Object.entries(r.class_probs).map(([k, v]) =>
+    `<span>${k}</span><span><b style="width:${v * 100}%"></b></span><span>${Math.round(v * 100)}%</span>`).join("");
+  el.querySelector("ul").innerHTML = r.reasons.map((x) => `<li>${x}</li>`).join("");
+  el.querySelector(".wp").textContent = r.would_pass.length ? "Would pass: " + r.would_pass.join("; ") : "";
+}
+async function score(session) {
+  return fetch(`/score?now=${NOW}`, { method: "POST", headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify(session) }).then((r) => r.json());
+}
+document.getElementById("play").onclick = async () => {
+  document.getElementById("grid").innerHTML = "";
+  const demos = await fetch("/demo/sessions").then((r) => r.json());
+  await Promise.all(Object.entries(demos).map(async ([name, s]) => {
+    const el = card(name), ev = s.events, steps = 12;
+    for (let i = 1; i <= steps; i++) {
+      const n = Math.max(1, Math.round(ev.length * i / steps));
+      render(el, await score({ ...s, events: ev.slice(0, n) }), n, ev.length);
+      await new Promise((ok) => setTimeout(ok, 450));
+    }
+  }));
+};
+async function refreshLive() {
+  const rows = await fetch("/live").then((r) => r.json());
+  document.getElementById("live").innerHTML = rows.map((r) => `<tr><td>${r.session_id}</td><td>${r.class}</td><td>${r.trust}</td>
+    <td><span class="action" style="background:${color(r.action)}">${r.action.replace("_", "-")}</span></td>
+    <td>₹${r.amount.toLocaleString("en-IN")}</td><td>${r.reasons.slice(0, 3).join("; ")}</td></tr>`).join("");
+}
+setInterval(refreshLive, 3000); refreshLive();
+</script>
+</body>
+</html>
