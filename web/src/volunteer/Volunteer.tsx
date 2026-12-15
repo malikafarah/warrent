@@ -28,11 +28,17 @@ function Consent({ onDone }: { onDone: (s: VolunteerState) => void }) {
         <h2 id="t-rec">What is recorded</h2>
         <ul>
           <li>Where you click and move the pointer, and when.</li>
-          <li>When you press keys, but not which letters or numbers. Special keys such as Backspace are kept by name. For anything pasted or filled in, only the length is kept, not the text.</li>
-          <li>Which pages you open and for how long, and the payments you make in the practice bank.</li>
-          <li>Your browser and screen details, such as screen size, time zone and whether it is a touch screen.</li>
-          <li>A random volunteer id made on this device. It does not contain your name.</li>
+          <li>When you press keys, but not which letters or numbers. For letters, the system also keeps whether two in a row make a common pair, such as "th". Special keys such as Backspace are kept by name. In the password box only the timing is kept. For anything pasted or filled in, only the length is kept, not the text.</li>
+          <li>Which pages you open and for how long, and the payments you make in the practice bank: payee, amount, whether the payee is new, and its category.</li>
+          <li>Your browser and screen details: browser name and version, screen and window size, time zone, number of plugins and languages, whether it is a touch screen, and whether the browser says it is automated.</li>
+          <li>A random volunteer id made on this device, and whether you ticked the assistive technology box. The id does not contain your name.</li>
         </ul>
+      </section>
+      <section className="terms" aria-labelledby="t-kept">
+        <h2 id="t-kept">What is kept</h2>
+        <p>Your sessions are saved as research data only if you tick the first box below, and only while the team has data collection switched on for the test. Without your agreement they are not saved.</p>
+        <p>The bank still scores each payment as you make it. The result (the made-up customer id, browser name, class, score, action and amount) appears on the team's screen and in the bank's log. That log also keeps your volunteer id, so that your entries can be found and deleted if you withdraw.</p>
+        <p>The sessions will be shared with the hackathon judges and may be published with our code, so anyone could read them. They carry the random id, not your name.</p>
       </section>
       <section className="terms" aria-labelledby="t-why">
         <h2 id="t-why">Why</h2>
@@ -40,11 +46,11 @@ function Consent({ onDone }: { onDone: (s: VolunteerState) => void }) {
       </section>
       <section className="terms" aria-labelledby="t-no">
         <h2 id="t-no">Do not enter real bank details</h2>
-        <p>The bank is a practice bank. The money, accounts and payees in it are made up. Never type a real account number, card number, password or one-time code. Any password works.</p>
+        <p>The bank is a practice bank. The money, accounts and payees in it are made up. When you add a payee, make up a name, because the name is stored. Never type a real person's name, account number, card number, password or one-time code. Any password works. The only code to type is the practice code from the practice phone.</p>
       </section>
       <section className="terms" aria-labelledby="t-out">
         <h2 id="t-out">How to withdraw</h2>
-        <p>You can stop at any time. To have your sessions removed, give your volunteer id to a member of the team and ask them to remove it. You will find the id on the next page. The button there clears the id from this browser only.</p>
+        <p>You can stop at any time. To have your sessions removed from the research data, give your volunteer id to a member of the team. They delete every stored session and score that carries that id. If the sessions have already been published or used to train a model, we remove them from our next version, but we cannot recall copies other people have made. You will find the id on the next page. The button there only clears the id from this browser. It does not delete anything stored.</p>
       </section>
 
       <form
@@ -64,7 +70,7 @@ function Consent({ onDone }: { onDone: (s: VolunteerState) => void }) {
           <input id="assistive" type="checkbox" checked={assistive} onChange={(e) => setAssistive(e.target.checked)} />
           <label htmlFor="assistive">Optional: I use assistive technology, such as a screen reader, switch or voice control. This helps check that the system treats such users fairly.</label>
         </div>
-        {err && <p id={errId} className="field err" role="alert">Tick the first box to continue. Without your agreement nothing is recorded.</p>}
+        {err && <p id={errId} className="field err" role="alert">Tick the first box to continue. Without your agreement your sessions are not saved.</p>}
         <button type="submit" className="btn primary">Start the first session</button>
       </form>
     </>
@@ -92,6 +98,7 @@ function Tasks({ v, onWithdraw }: { v: VolunteerState; onWithdraw: () => void })
           <p>{task.text}</p>
           <p>Sign in with customer id <strong className="num" data-testid="customer">{customer}</strong> and any password.</p>
           <a className="btn primary" href={href}>Open the practice bank</a>
+          <p className="small">If the bank sends a code to the customer's phone, read it on the <a href={`/phone?user=${customer}`} target="_blank" rel="noreferrer">practice phone (opens in a new tab)</a>.</p>
           <p className="muted small">The bank counts a session when a payment gets an answer. You can come back to this page for the next task.</p>
         </section>
       )}

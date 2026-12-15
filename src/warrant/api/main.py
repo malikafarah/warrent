@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 
 from .config import Settings
 from .deps import Ctx
-from .routers import bank, decisions, health, mandates, score
+from .routers import bank, decisions, health, mandates, phone, score
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -25,7 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
     app.include_router(score.router)
-    for r in (score.router, bank.router, mandates.router, decisions.router, health.router):
+    for r in (score.router, bank.router, mandates.router, decisions.router, health.router, phone.router):
         app.include_router(r, prefix="/api")
 
     @app.get("/{path:path}", include_in_schema=False)

@@ -151,31 +151,69 @@ def test_parallel_payments_cannot_both_use_last_slot(cl):
     assert app.state.ctx.ledger.count("last", 0) == 1
 
 
+def code_for(c, sid, user="U0001"):
+    return next(m["code"] for m in c.get(f"/api/phone/{user}").json()["messages"] if m["session_id"] == sid)
+
+
+def step(c, sid, code):
+    return c.post("/api/bank/step-up", json={"session_id": sid, "code": code})
+
+
 def test_step_up(cl):
     c, app = cl
     led = app.state.ctx.ledger
     sid = start(c, mandate=mandate("su", max_txn=3))
-    assert c.post("/api/bank/step-up", json={"session_id": sid, "code": "000000"}).status_code == 409
-    assert pay(c, sid, 2000).json()["action"] == "step_up"
+    assert step(c, sid, "000000").status_code == 409
+    r = pay(c, sid, 2000)
+    assert r.json()["action"] == "step_up"
     assert led.count("su", 0) == 0
-    assert c.post("/api/bank/step-up", json={"session_id": sid, "code": "111111"}).json() == {"paid": False}
-    assert c.post("/api/bank/step-up", json={"session_id": sid, "code": "000000"}).json() == {"paid": True}
+    code = code_for(c, sid)
+    assert len(code) == 6 and code.isdigit()
+    wrong = "000000" if code != "000000" else "111111"
+    assert step(c, sid, wrong).json() == {"paid": False}
+    assert step(c, sid, code).json() == {"paid": True}
     assert led.count("su", 0) == 1
-    assert c.post("/api/bank/step-up", json={"session_id": sid, "code": "000000"}).status_code == 409
+    assert step(c, sid, code).status_code == 409
+    assert c.get("/api/phone/U0001").json() == {"messages": []}
     assert led.count("su", 0) == 1
+
+
+def test_step_up_code_stays_off_the_wire(cl):
+    c, _ = cl
+    sid = start(c)
+    r = pay(c, sid, 2000)
+    code = code_for(c, sid)
+    msg = c.get("/api/phone/U0001").json()["messages"][0]
+    assert (msg["payee"], msg["amount"]) == ("landlord", 2000) and msg["created_at"] > 0
+    assert c.get("/api/phone/U0002").json() == {"messages": []}
+    for body in (r.text, c.get(f"/api/decisions/{sid}").text, c.get("/api/decisions").text, c.get("/api/stats").text):
+        assert f'"{code}"' not in body and "step_up_code" not in body
+
+
+def test_step_up_expires(cl):
+    c, app = cl
+    sid = start(c)
+    pay(c, sid, 2000)
+    code = code_for(c, sid)
+    app.state.ctx.sessions._items[sid].code_expires = time.time() - 1
+    assert c.get("/api/phone/U0001").json() == {"messages": []}
+    assert step(c, sid, code).json() == {"paid": False}
+    assert step(c, sid, code).status_code == 409
 
 
 def test_step_up_locks_after_wrong_codes_and_rechecks_mandate(cl):
     c, app = cl
     sid = start(c)
     pay(c, sid, 2000)
+    code = code_for(c, sid)
+    bad = "000000" if code != "000000" else "111111"
     for _ in range(3):
-        assert c.post("/api/bank/step-up", json={"session_id": sid, "code": "1"}).json() == {"paid": False}
-    assert c.post("/api/bank/step-up", json={"session_id": sid, "code": "000000"}).status_code == 409
+        assert step(c, sid, bad).json() == {"paid": False}
+    assert step(c, sid, code).status_code == 409
     a, b = (start(c, mandate=mandate("one", max_txn=1)) for _ in range(2))
     assert pay(c, a, 2000).json()["action"] == "step_up" and pay(c, b, 2000).json()["action"] == "step_up"
-    assert c.post("/api/bank/step-up", json={"session_id": a, "code": "000000"}).json() == {"paid": True}
-    assert c.post("/api/bank/step-up", json={"session_id": b, "code": "000000"}).json() == {"paid": False}
+    assert step(c, a, code_for(c, a)).json() == {"paid": True}
+    assert step(c, b, code_for(c, b)).json() == {"paid": False}
     assert app.state.ctx.ledger.count("one", 0) == 1
 
 
@@ -217,7 +255,7 @@ def test_client_cannot_send_payment_events(cl):
 def test_first_collection_runs_without_a_model_and_shows_no_decision(tmp_path):
     c, _ = make_client(tmp_path, fake=False, collect=True)
     with c:
-        sid = start(c)
+        sid = start(c, automation=True)
         r = pay(c, sid, 5).json()
         assert r["reasons"][0]["code"] == "REC"
         assert (tmp_path / "var" / "collected" / f"{sid}.json").is_file()

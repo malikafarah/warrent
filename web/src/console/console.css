@@ -90,3 +90,6 @@
 }
 
 .wrong { font-weight: 600; color: var(--block); background: var(--block-bg); padding: 2px var(--s2); border: 1px solid var(--block); justify-self: start; font-size: var(--fs-1); }
+
+.phone-link { display: flex; gap: var(--s3); align-items: end; margin-bottom: var(--s5); flex-wrap: wrap; }
+.phone-link .field { min-width: 200px; }

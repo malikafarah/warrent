@@ -84,6 +84,11 @@ export interface Metric {
   test_set: string | null;
   baseline: number | string | null;
   status: 'measured' | 'not attempted';
+  origin?: 'real' | 'simulated';
+  n?: number;
+  groups?: number;
+  ci95?: [number, number] | null;
+  baseline_name?: string;
 }
 
 export interface Results {
@@ -91,6 +96,10 @@ export interface Results {
   dataset: Record<string, unknown>;
   metrics: Metric[];
   tables?: Record<string, unknown>;
+  warnings?: string[];
+  notes?: string[];
 }
 
 export interface VolunteerInfo { pid: string; consent: boolean; assistive: boolean }
+
+export interface PhoneMessage { session_id: string; code: string; payee: string; amount: number; created_at: string | number }

@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS decisions (
   action TEXT NOT NULL,
   actor TEXT NOT NULL,
   latency_ms REAL NOT NULL,
-  body TEXT NOT NULL
+  body TEXT NOT NULL,
+  pid TEXT
 );
 CREATE INDEX IF NOT EXISTS decisions_action ON decisions(action);
 CREATE INDEX IF NOT EXISTS decisions_actor ON decisions(actor);
@@ -39,6 +40,9 @@ class Database:
         with self.conn() as c:
             c.execute("PRAGMA journal_mode=WAL")
             c.executescript(SCHEMA)
+            if "pid" not in {r["name"] for r in c.execute("PRAGMA table_info(decisions)")}:
+                c.execute("ALTER TABLE decisions ADD COLUMN pid TEXT")
+            c.execute("CREATE INDEX IF NOT EXISTS decisions_pid ON decisions(pid)")
 
     @contextmanager
     def conn(self) -> Iterator[sqlite3.Connection]:
@@ -51,15 +55,19 @@ class Database:
         finally:
             c.close()
 
-    def save_decision(self, row: dict) -> None:
+    def save_decision(self, row: dict, pid: str | None = None) -> None:
         with self.conn() as c:
             c.execute(
-                "INSERT INTO decisions(session_id, created_at, user_id, user_agent, action, actor, latency_ms, body)"
-                " VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET created_at=excluded.created_at,"
-                " action=excluded.action, actor=excluded.actor, latency_ms=excluded.latency_ms, body=excluded.body",
+                "INSERT INTO decisions(session_id, created_at, user_id, user_agent, action, actor, latency_ms, body, pid)"
+                " VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET created_at=excluded.created_at,"
+                " action=excluded.action, actor=excluded.actor, latency_ms=excluded.latency_ms, body=excluded.body, pid=excluded.pid",
                 (row["session_id"], row["created_at"], row["user_id"], row["user_agent"], row["action"],
-                 row["class"], row["latency_ms"], json.dumps(row)),
+                 row["class"], row["latency_ms"], json.dumps(row), pid),
             )
+
+    def delete_volunteer(self, pid: str) -> int:
+        with self.conn() as c:
+            return c.execute("DELETE FROM decisions WHERE pid=?", (pid,)).rowcount
 
     def get_decision(self, session_id: str) -> dict | None:
         with self.conn() as c:

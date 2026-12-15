@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { actorLabel, clock, pct, rupees } from '../lib/format';
 import type { StreamStatus } from '../lib/sse';
 import type { DecisionRow } from '../lib/types';
@@ -36,6 +36,7 @@ export function LiveDemo({ rows, status, onOpen }: { rows: DecisionRow[]; status
   return (
     <>
       <p className="lede muted">Each lane fills from real sessions as they are scored. Nothing here is prepared in advance.</p>
+      <PhoneLink rows={rows} />
       <div className="lanes">
         {LANES.map((l) => (
           <section key={l.id} className="lane" aria-labelledby={`lane-${l.id}`}>
@@ -64,5 +65,20 @@ export function LiveDemo({ rows, status, onOpen }: { rows: DecisionRow[]; status
       </div>
       {lanes.other > 0 && <p className="muted small">{lanes.other} decisions have no scenario. They are in the feed and not shown in a lane.</p>}
     </>
+  );
+}
+
+/** Opens the mock customer phone in a new tab, where step-up codes arrive. Only linked from here. */
+function PhoneLink({ rows }: { rows: DecisionRow[] }) {
+  const latest = rows.find((r) => r.action === 'step_up')?.user_id ?? rows[0]?.user_id ?? '';
+  const [typed, setTyped] = useState<string | null>(null);
+  const user = typed ?? latest;
+  return (
+    <form className="phone-link" onSubmit={(e) => e.preventDefault()} aria-label="Customer phone">
+      <div className="field"><label htmlFor="phone-id">Customer phone for</label>
+        <input id="phone-id" type="text" value={user} onChange={(e) => setTyped(e.target.value)} placeholder="U0001" autoComplete="off" /></div>
+      <a className="btn" href={`/phone?user=${encodeURIComponent(user.trim())}`} target="_blank" rel="noreferrer" aria-disabled={!user.trim()}>
+        Open the phone<span className="sr-only"> (new tab)</span></a>
+    </form>
   );
 }

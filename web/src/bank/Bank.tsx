@@ -158,7 +158,7 @@ function Login({ params, defaultUser, volunteer, log, onDone }: { params: Return
     log.record('api_call', { path: '/api/bank/session' });
     try {
       const vol = params.volunteer ? { pid: params.volunteer, consent: !!volunteer?.consent && volunteer.pid === params.volunteer, assistive: !!volunteer?.assistive } : undefined;
-      const r = await api.startSession({ user_id: user, client: clientInfo(), mandate: params.mandate, intent: params.intent, scenario: params.scenario, volunteer: vol });
+      const r = await api.startSession({ user_id: user, client: clientInfo(), mandate: params.mandate, intent: params.intent, scenario: params.scenario, automation: params.automation ? true : undefined, volunteer: vol });
       onDone(r.session_id, r.profile);
     } catch (x) {
       setErr(x instanceof Error && /^4\d\d$|not found/i.test(x.message) ? 'We do not know that customer id. Practice ids run from U0001 to U0200.' : 'The bank could not be reached. Try again in a moment.');
@@ -291,7 +291,7 @@ function Transfer({ session, payees, balance, log, decision, pending, onDecision
 
 const WORDS: Record<string, { head: string; body: string }> = {
   allow: { head: 'Payment sent', body: 'The payment went through.' },
-  step_up: { head: 'One more check', body: 'Enter the code to finish this payment. In this practice bank the code is 000000.' },
+  step_up: { head: 'One more check', body: "A code was sent to the customer's phone. Enter it to finish this payment." },
   hold: { head: 'Payment on hold', body: 'The payment has not been sent. The bank is looking at it.' },
   block: { head: 'Payment blocked', body: 'The payment was not sent.' },
 };

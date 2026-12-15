@@ -14,21 +14,28 @@ describe('results', () => {
     expect(await screen.findByText('No results yet')).toBeTruthy();
   });
 
-  it('shows one row per metric, with not attempted where it applies', async () => {
+  it('groups real before simulated, with interval, n and proper formats', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({
-      generated_at: '2026-12-15T08:00:00Z', dataset: { origin: { volunteer: 3, simulated: 100 } },
+      generated_at: '2026-12-15T08:00:00Z', dataset: {},
       metrics: [
-        { id: 'auc', name: 'Fraud AUC', value: 0.91, test_set: 'heldout', baseline: 0.7, status: 'measured' },
-        { id: 'real', name: 'Real human recall', value: null, test_set: null, baseline: null, status: 'not attempted' },
+        { id: 'fraud.roc_auc.simulated', name: 'Fraud ROC-AUC', value: 1, test_set: 'simulated: test split: n=40, 4 groups', baseline: 0.5, baseline_name: 'strong simple rule', status: 'measured', origin: 'simulated', n: 40, ci95: [0.97, 1] },
+        { id: 'cost.per_1000.real', name: 'Cost per 1,000 sessions (Rs)', value: 44123.4, test_set: 'real: test split: n=30, 6 groups', baseline: 61000, status: 'measured', origin: 'real', n: 30, ci95: [40000, 48000] },
+        { id: 'friction.honest_agent.allow.real', name: 'Share of honest agents: allow', value: 0.875, test_set: 'real: x', baseline: 0, status: 'measured', origin: 'real', n: 8, ci95: null },
+        { id: 'fraud.roc_auc.real', name: 'Fraud ROC-AUC', value: null, test_set: 'real: test split: n=12, one class only', baseline: null, status: 'not attempted', origin: 'real', n: 12 },
+        { id: 'actor.macro_f1.real', name: 'Actor macro-F1', value: null, test_set: 'real: no sessions', baseline: null, status: 'not attempted', origin: 'real', n: 0 },
       ],
     })));
     render(<Results />);
-    const t = await screen.findByRole('table');
-    const rows = within(t).getAllByRole('row');
-    expect(rows).toHaveLength(3);
-    expect(within(rows[1]!).getByText('0.91')).toBeTruthy();
-    expect(within(rows[1]!).getByText('heldout')).toBeTruthy();
-    expect(within(rows[2]!).getByText('Not attempted')).toBeTruthy();
+    const heads = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent);
+    expect(heads.indexOf('Real sessions')).toBeLessThan(heads.indexOf('Simulated sessions'));
+    expect(screen.getByText('Rs 44,123')).toBeTruthy();
+    expect(screen.getByText(/Rs 40,000 to Rs 48,000/)).toBeTruthy();
+    expect(screen.getByText('87.5%')).toBeTruthy();
+    expect(screen.getByText('1.000')).toBeTruthy();
+    expect(screen.getByText(/0.970 to 1.000/)).toBeTruthy();
+    expect(screen.getByText(/Only one class in this slice \(n = 12\)/)).toBeTruthy();
+    expect(screen.getByText(/No sessions in this slice/)).toBeTruthy();
+    expect(screen.getByText('40')).toBeTruthy();
   });
 });
 

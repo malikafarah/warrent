@@ -23,15 +23,21 @@ class State:
     user_agent: str
     expires: float
     scenario: str | None = None
+    automation: bool = False
+    created: float = field(default_factory=time.time)
     events: list[Event] = field(default_factory=list)
     recorded: int = 0
     pending_step_up: bool = False
     attempts: int = 0
+    code: str | None = None
+    code_expires: float = 0.0
+    step_payee: str = ""
+    step_amount: float = 0.0
 
 
 class SessionStore:
-    def __init__(self, ttl_s: int, max_events: int):
-        self.ttl, self.cap = ttl_s, max_events
+    def __init__(self, ttl_s: int, max_events: int, code_ttl_s: int = 300):
+        self.ttl, self.cap, self.code_ttl = ttl_s, max_events, code_ttl_s
         self._items: dict[str, State] = {}
         self._lock = threading.Lock()
 
@@ -62,6 +68,16 @@ class SessionStore:
             st.events.extend(events)
             st.expires = time.time() + self.ttl
             return len(st.events)
+
+    def phone(self, user_id: str) -> list[dict]:
+        """Live step-up codes for one customer, newest first. The only place a code is ever shown."""
+        now = time.time()
+        with self._lock:
+            hits = [s for s in self._items.values()
+                    if s.user_id == user_id and s.code and s.pending_step_up and s.code_expires > now
+                    and s.expires > now]
+            return [{"session_id": s.session_id, "code": s.code, "payee": s.step_payee, "amount": s.step_amount,
+                     "created_at": s.code_expires - self.code_ttl} for s in sorted(hits, key=lambda s: -s.code_expires)]
 
     def snapshot(self, sid: str) -> list[Event]:
         with self._lock:

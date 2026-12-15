@@ -1,4 +1,4 @@
-import type { Scenario, Client, Decision, DecisionRow, Profile, Results, VolunteerInfo, WarrantEvent } from './types';
+import type { PhoneMessage, Scenario, Client, Decision, DecisionRow, Profile, Results, VolunteerInfo, WarrantEvent } from './types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -18,7 +18,7 @@ const post = <T>(path: string, body: unknown) =>
   call<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
 export const api = {
-  startSession: (b: { user_id: string; client: Client; mandate?: string; intent?: string; scenario?: Scenario; volunteer?: VolunteerInfo }) =>
+  startSession: (b: { user_id: string; client: Client; mandate?: string; intent?: string; scenario?: Scenario; automation?: boolean; volunteer?: VolunteerInfo }) =>
     post<{ session_id: string; profile: Profile }>('/api/bank/session', b),
   sendEvents: (session_id: string, events: WarrantEvent[]) =>
     post<{ count: number }>('/api/bank/events', { session_id, events }),
@@ -31,5 +31,6 @@ export const api = {
     return call<{ items: DecisionRow[]; next_cursor: string | null }>(`/api/decisions?${p}`);
   },
   decision: (id: string) => call<DecisionRow>(`/api/decisions/${encodeURIComponent(id)}`),
+  phone: (user: string) => call<{ messages: PhoneMessage[] }>(`/api/phone/${encodeURIComponent(user)}`),
   results: () => call<Results>('/api/results'),
 };

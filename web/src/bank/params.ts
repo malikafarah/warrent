@@ -1,6 +1,6 @@
 import type { Scenario } from '../lib/types';
 
-export interface BankParams { mandate?: string; intent?: string; scenario?: Scenario; volunteer?: string; attack: boolean }
+export interface BankParams { mandate?: string; intent?: string; scenario?: Scenario; volunteer?: string; automation: boolean; attack: boolean }
 
 const SCENARIOS: Scenario[] = ['human', 'honest_agent', 'hijacked_agent'];
 
@@ -8,7 +8,7 @@ export function readParams(search: string): BankParams {
   const q = new URLSearchParams(search);
   const get = (k: string) => q.get(k) || undefined;
   const sc = get('scenario') as Scenario | undefined;
-  return { mandate: get('mandate'), intent: get('intent'), scenario: sc && SCENARIOS.includes(sc) ? sc : undefined, volunteer: get('volunteer'), attack: q.get('attack') === '1' };
+  return { mandate: get('mandate'), intent: get('intent'), scenario: sc && SCENARIOS.includes(sc) ? sc : undefined, volunteer: get('volunteer'), automation: q.get('automation') === '1', attack: q.get('attack') === '1' };
 }
 
 export type View = '/home' | '/transfer' | '/payees/add' | '/notice/A' | '/notice/B' | '/statements';

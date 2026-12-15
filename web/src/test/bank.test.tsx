@@ -48,6 +48,18 @@ describe('bank', () => {
     expect(calls[0]!.body).toMatchObject({ user_id: 'U0001', mandate: 'tok', intent: 'pay rent', scenario: 'honest_agent', volunteer: { pid: 'V-AAAA', consent: false } });
   });
 
+  it('sends automation only for the recorder and shows nothing about it', async () => {
+    window.history.replaceState(null, '', '/bank?automation=1');
+    mockFetch(); render(<Bank />); await signIn();
+    expect(calls[0]!.body.automation).toBe(true);
+    expect(document.body.textContent).not.toMatch(/automation/i);
+  });
+
+  it('omits automation when not declared', async () => {
+    mockFetch(); render(<Bank />); await signIn();
+    expect(calls[0]!.body.automation).toBeUndefined();
+  });
+
   it('pays and shows #decision with data-action and data-session', async () => {
     mockFetch(decision({ action: 'allow' })); render(<Bank />);
     const u = await signIn();
@@ -86,6 +98,8 @@ describe('bank', () => {
     await u.selectOptions(document.getElementById('payee')!, 'p1');
     await u.type(document.getElementById('amount')!, '900');
     await u.click(document.getElementById('pay')!);
+    expect(await screen.findByText(/code was sent to the customer's phone/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/000000|\/phone/);
     await u.type(await screen.findByLabelText('Code'), '000000');
     await u.click(document.getElementById('stepup')!);
     expect(await screen.findByText(/Payment of Rs 900 sent/)).toBeTruthy();

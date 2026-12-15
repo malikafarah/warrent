@@ -7,6 +7,13 @@
 .mname { display: block; font-weight: 600; }
 .mid { font-size: var(--fs-0); }
 .strong { font-size: var(--fs-3); font-weight: 500; }
-.na { color: var(--ink-2); font-family: var(--font-sans); font-style: italic; text-align: left !important; }
+.results td.na { text-align: left; }
 .dataset { margin-top: var(--s7); display: grid; gap: var(--s3); max-width: 640px; }
 .kvrow { display: contents; }
+.group { margin-top: var(--s7); display: grid; gap: var(--s2); }
+.group:first-of-type { margin-top: var(--s5); }
+.sub { margin-top: var(--s5); }
+.ci { display: block; font-size: var(--fs-0); font-weight: 400; color: var(--ink-2); font-family: var(--font-mono); }
+.block { display: block; }
+.na { color: var(--ink-2); }
+.banner ul { margin: var(--s2) 0 0; padding-left: 1.2em; }

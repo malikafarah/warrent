@@ -13,16 +13,21 @@ class Settings(BaseSettings):
     collect: bool = False
     session_ttl_s: int = 1800
     max_events: int = 20_000
-    step_up_code: str = "000000"
+    step_up_ttl_s: int = 300
     step_up_attempts: int = 3
     model_dir: Path = ROOT / "models"
     results_path: Path = ROOT / "eval" / "results.json"
+    data_dir: Path = ROOT / "data"
     web_dist: Path = ROOT / "web" / "dist"
     cors_origins: str = "http://localhost:5173"
 
     @cached_property
     def db_path(self) -> Path:
         return self.var_dir / "warrant.db"
+
+    @cached_property
+    def approval_file(self) -> Path:
+        return self.var_dir / "approval_token"
 
     @cached_property
     def keys_dir(self) -> Path:

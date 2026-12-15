@@ -1,4 +1,5 @@
 import hmac
+import secrets
 import time
 import zlib
 from typing import Annotated, Any, Literal
@@ -27,6 +28,7 @@ class StartIn(BaseModel):
     mandate: str | None = Field(None, max_length=8192)
     intent: str | None = Field(None, max_length=2000)
     volunteer: Volunteer | None = None
+    automation: bool = Field(False, description="declares a bot or agent run, so it may be recorded")
     scenario: Literal["human", "honest_agent", "hijacked_agent"] | None = Field(
         None, description="label for the demo dashboard; echoed on decision rows, never given to the scorer")
 
@@ -73,6 +75,7 @@ def start(body: StartIn, request: Request, ctx: Annotated[Ctx, Depends(get_ctx)]
     st = ctx.sessions.create(
         user_id=body.user_id, client=body.client, mandate=body.mandate, intent=body.intent,
         signature=sigs.check(request, ctx.settings.agents_file), user_agent=body.client.user_agent, scenario=body.scenario,
+        automation=body.automation,
         volunteer=body.volunteer.model_dump() if body.volunteer else None)
     return {"session_id": st.session_id, "profile": present(profile)}
 
@@ -106,6 +109,8 @@ def pay(body: PayIn, request: Request, ctx: Annotated[Ctx, Depends(get_ctx)],
     st = ctx.sessions.get(body.session_id)
     if st is None:
         raise unknown()
+    if getattr(scorer, "recording", False) and not ctx.collector.allowed(st.volunteer, st.automation):
+        raise HTTPException(403, "this session is not recorded: it needs volunteer consent or automation=true")
     saved = profiles[st.user_id].payees if st.user_id in profiles else {}
     mcc = saved.get(body.payee, "P2P")
     last = max((e.ts for e in [*ctx.sessions.snapshot(st.session_id), *body.events]), default=0.0)
@@ -117,13 +122,17 @@ def pay(body: PayIn, request: Request, ctx: Annotated[Ctx, Depends(get_ctx)],
         session = build(st, ctx.sessions.snapshot(st.session_id), sig if sig.present else st.signature)
         decision = scoring.run(scorer, session, now)
         st.pending_step_up, st.attempts = decision.action == "step_up", 0
+        st.code = f"{secrets.randbelow(10**6):06d}" if st.pending_step_up else None
+        st.code_expires, st.step_payee, st.step_amount = now + ctx.settings.step_up_ttl_s, body.payee, body.amount
         if decision.action == "allow":
             scoring.record_use(ctx.ledger, st, session, decision, now)
         out = scoring.row(decision, st.user_id, st.user_agent, st.scenario)
-        scored = not getattr(scorer, "recording", False)
+        withdrawn = ctx.collector.withdrawn(st.volunteer, st.created)
+        scored = not getattr(scorer, "recording", False) and not withdrawn
         if scored:
-            ctx.db.save_decision(out)
-    ctx.collector.save(session, st.volunteer, out)
+            ctx.db.save_decision(out, st.volunteer["pid"] if st.volunteer else None)
+    if not withdrawn:
+        ctx.collector.save(session, st.volunteer, out, automation=st.automation, started=st.created)
     if scored:
         ctx.broker.publish(out)
     return decision
@@ -139,11 +148,15 @@ def step_up(body: StepUpIn, ctx: Annotated[Ctx, Depends(get_ctx)], scorer: Annot
     with ctx.money():
         if not st.pending_step_up:
             raise HTTPException(409, "this session has no step-up pending")
-        if not hmac.compare_digest(body.code.encode(), ctx.settings.step_up_code.encode()):
-            st.attempts += 1
-            st.pending_step_up = st.attempts < ctx.settings.step_up_attempts
+        if not st.code or now > st.code_expires:
+            st.pending_step_up, st.code = False, None
             return {"paid": False}
-        st.pending_step_up = False
+        if not hmac.compare_digest(body.code.encode(), st.code.encode()):
+            st.attempts += 1
+            if st.attempts >= ctx.settings.step_up_attempts:
+                st.pending_step_up, st.code = False, None
+            return {"paid": False}
+        st.pending_step_up, st.code = False, None
         session = build(st, ctx.sessions.snapshot(st.session_id), st.signature)
         decision = scoring.run(scorer, session, now)
         paid = decision.action in ("allow", "step_up")

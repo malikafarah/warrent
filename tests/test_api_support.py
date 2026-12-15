@@ -46,7 +46,7 @@ class FakeScorer:
 
 def make_client(tmp_path, *, fake=True, **kw):
     s = Settings(var_dir=tmp_path / "var", web_dist=tmp_path / "dist", results_path=tmp_path / "results.json",
-                 model_dir=tmp_path / "models", **kw)
+                 model_dir=tmp_path / "models", data_dir=tmp_path / "data", **kw)
     app = create_app(s)
     scorer = FakeScorer(app.state.ctx.ledger)
     app.dependency_overrides[get_profiles] = lambda: PROFILES

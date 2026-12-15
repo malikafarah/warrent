@@ -1,4 +1,6 @@
 import fcntl
+import os
+import secrets
 import threading
 from contextlib import contextmanager
 from typing import Annotated, Any
@@ -21,13 +23,27 @@ class Ctx:
         settings.var_dir.mkdir(parents=True, exist_ok=True)
         self.db = Database(settings.db_path)
         self.ledger = SqliteLedger(self.db)
-        self.sessions = SessionStore(settings.session_ttl_s, settings.max_events)
+        self.sessions = SessionStore(settings.session_ttl_s, settings.max_events, settings.step_up_ttl_s)
         self.broker = Broker()
         self.collector = Collector(settings.var_dir, settings.collect)
+        self.approval_token = self._approval_token()
         self._pay = threading.Lock()
         self._build = threading.Lock()
         self._profiles: dict[str, Profile] | None = None
         self._scorer: Any = None
+
+    def _approval_token(self) -> str:
+        """Stands for the customer approving on their own device. Never logged or returned."""
+        path = self.settings.approval_file
+        if not path.is_file():
+            try:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "w") as f:
+                    f.write(secrets.token_urlsafe(32))
+            except FileExistsError:
+                pass
+        path.chmod(0o600)
+        return path.read_text(encoding="utf-8").strip()
 
     @contextmanager
     def money(self):

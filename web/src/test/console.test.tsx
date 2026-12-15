@@ -73,6 +73,8 @@ describe('console', () => {
     expect(within(hijacked).getAllByText(/Wrong call: a hijacked session was allowed/)).toHaveLength(1);
     expect(within(human).queryByText(/Wrong call/)).toBeNull();
     expect(screen.getByText(/1 decisions have no scenario/)).toBeTruthy();
+    const link = screen.getByRole('link', { name: /Open the phone/ });
+    expect(link.getAttribute('href')).toMatch(/^\/phone\?user=U01/);
   });
 
   it('shows an empty state when there is nothing yet', async () => {
