@@ -23,3 +23,4 @@ web/.env*.local
 web/node_modules/
 web/.next/
 data/warrant.db
+data/volunteers.jsonl

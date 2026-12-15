@@ -1,0 +1,106 @@
+# docker compose up --build                       core stack  -> http://localhost:8080
+# docker compose --profile public up --build      + public https URL (Cloudflare quick tunnel; see logs of `tunnel`)
+# docker compose run --rm agent --model <openrouter-slug> --n 5 [--attack] [--heldout]    sandboxed LLM agent runs
+name: warrant
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-warrant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-warrant}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-warrant}"]
+      interval: 5s
+      retries: 10
+    networks: [backend]
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
+    networks: [backend]
+
+  api:
+    build: { context: ., dockerfile: docker/Dockerfile.api }
+    <<: *hardening
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-warrant}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-warrant}
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      WARRANT_KEEP_RAW: ${WARRANT_KEEP_RAW:-0}
+      SESSION_TTL_S: ${SESSION_TTL_S:-1800}
+    volumes: ["data:/app/data", "models:/app/models"]   # data and keys must stay together: demo mandates are signed with these keys
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [backend, edge]
+
+  web:
+    build: { context: ., dockerfile: docker/Dockerfile.web, args: { API_INTERNAL_URL: "http://api:8000" } }
+    <<: *hardening
+    read_only: true
+    tmpfs: ["/tmp", "/web/.next/cache"]
+    depends_on: [api]
+    networks: [edge]
+
+  proxy:
+    image: caddy:2-alpine
+    volumes: ["./docker/Caddyfile:/etc/caddy/Caddyfile:ro"]
+    ports: ["8080:80"]
+    depends_on: [api, web]
+    networks: [edge, agents]
+
+  # ---- on demand -----------------------------------------------------------------------------
+  # The LLM only gets click / type / select tools; it cannot run code. On top of that the container is
+  # non-root, read-only, capability-free, resource-limited and sees only the bank (via the proxy) and the internet.
+  # It does NOT see Postgres or Redis (separate network). Residual risk: outbound internet is open (needed for OpenRouter);
+  # restrict it with an egress proxy or firewall allow-list for OpenRouter's host if your environment needs that.
+  agent:
+    profiles: ["agents"]
+    build: { context: ., dockerfile: docker/Dockerfile.agent }
+    <<: *hardening
+    read_only: true
+    tmpfs: ["/tmp", "/home/pwuser/.cache"]
+    user: pwuser
+    mem_limit: 2g
+    cpus: 1.5
+    pids_limit: 256
+    shm_size: 512m
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      BANK_URL: http://proxy
+    volumes: ["data:/app/data"]
+    depends_on: [proxy]
+    networks: [agents]
+
+  tunnel:
+    profiles: ["public"]
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "--url", "http://proxy:80"]
+    depends_on: [proxy]
+    networks: [edge]
+
+  tunnel-named:
+    profiles: ["public-named"]
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN:-}"]
+    depends_on: [proxy]
+    networks: [edge]
+
+networks:
+  backend: { internal: true }   # db + redis: no route to the internet
+  edge: {}
+  agents: {}
+
+volumes:
+  pgdata:
+  data:
+  models:

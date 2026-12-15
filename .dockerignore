@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+!.env.example
+**/node_modules
+web/.next
+**/__pycache__
+.venv
+models
+data
+*.pdf
+.pytest_cache

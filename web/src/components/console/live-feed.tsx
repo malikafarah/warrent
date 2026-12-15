@@ -22,7 +22,7 @@ export function LiveFeed() {
   const dot = status === "live" ? "bg-allow" : status === "polling" ? "bg-step-up" : "bg-muted-foreground";
 
   return (
-    <section aria-labelledby="feed-h" className="grid gap-4 lg:grid-cols-[1fr_24rem]">
+    <section aria-labelledby="feed-h" className={cn("grid gap-4", picked && "lg:grid-cols-[1fr_24rem]")}>
       <Card>
         <CardHeader>
           <CardTitle id="feed-h">{t("console.feedH")}</CardTitle>

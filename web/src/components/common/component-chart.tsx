@@ -18,7 +18,7 @@ export function ComponentChart({ components }: { components: Record<string, numb
             <YAxis type="category" dataKey="name" width={86} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
             <ReferenceLine x={0} stroke="var(--border)" />
             <Tooltip cursor={{ fill: "var(--muted)" }} formatter={(v) => (typeof v === "number" ? v.toFixed(2) : v)} />
-            <Bar dataKey="v" radius={3} barSize={14}>
+            <Bar dataKey="v" radius={3} barSize={14} isAnimationActive={false}>
               {data.map((d) => <Cell key={d.name} fill={d.v >= 0 ? "var(--allow)" : "var(--block)"} />)}
             </Bar>
           </BarChart>

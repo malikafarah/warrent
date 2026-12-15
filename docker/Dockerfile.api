@@ -1,0 +1,17 @@
+FROM python:3.13-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 curl && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY warrant ./warrant
+COPY api ./api
+COPY eval ./eval
+COPY migrations ./migrations
+COPY alembic.ini ./
+COPY docker/api-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh && useradd -m -u 10001 warrant && mkdir -p data models && chown -R warrant /app
+USER warrant
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --retries=12 CMD curl -fs http://localhost:8000/api/health || exit 1
+ENTRYPOINT ["/entrypoint.sh"]

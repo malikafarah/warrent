@@ -1,0 +1,10 @@
+# One public entrance: /api (and its WebSocket) -> FastAPI, everything else -> Next.js
+:80 {
+	encode gzip
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

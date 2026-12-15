@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest
+fakeredis
+playwright>=1.66      # real-browser bots and agents (bots/)

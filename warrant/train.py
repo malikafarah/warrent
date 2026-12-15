@@ -41,9 +41,10 @@ def featurize(rows, users=None, fit=None):
 def load_rows():
     """Synthetic stand-in sessions + any real labelled sessions (bots/collect.py, volunteers)."""
     rows = [json.loads(l) for l in open(DATA / "sessions.jsonl")]
-    real = DATA / "real.jsonl"
-    if real.exists():
-        rows += [json.loads(l) for l in open(real)]
+    for name in ("real.jsonl", "volunteers.jsonl"):     # volunteers.jsonl: consented human sessions (git-ignored)
+        f = DATA / name
+        if f.exists():
+            rows += [json.loads(l) for l in open(f, encoding="utf-8")]
     return rows
 
 

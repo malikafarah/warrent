@@ -1,13 +1,17 @@
-fastapi
-uvicorn
-pydantic>=2
-lightgbm
-scikit-learn
-shap
+# API + scoring core (what the container installs)
+fastapi>=0.168
+uvicorn[standard]>=0.57
+pydantic>=2.14
+pydantic-settings>=2.15
+sqlalchemy>=2.1
+alembic>=1.20
+psycopg[binary]>=3.3
+redis>=8.2
+lightgbm>=4.7
+scikit-learn>=1.10
+shap>=0.54
 pyjwt[crypto]
 cryptography
 numpy
 pandas
 httpx
-playwright
-pytest

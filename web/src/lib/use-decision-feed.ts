@@ -1,7 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, wsUrl } from "./api";
-import type { LiveDecision } from "./types";
+import type { DecisionRow, LiveDecision } from "./types";
+
+/** History rows carry no class probabilities or components; they are only used to seed the table. */
+const fromRow = (d: DecisionRow): LiveDecision => ({
+  session_id: d.session_id, class: d.actor_class, class_probs: {}, novel: false, trust: d.trust, fraud_p: 0,
+  action: d.action, amount: d.amount, thresholds: {}, mandate_ok: d.mandate_ok, reasons: d.reasons, would_pass: [],
+  components: {}, latency_ms: d.latency_ms, ts: Date.parse(d.created_at) / 1000,
+});
 
 export type FeedStatus = "live" | "polling" | "reconnecting";
 
@@ -25,11 +32,7 @@ export function useDecisionFeed(max = 25) {
         try {
           const list = await api.decisions(max);
           // rows from the history endpoint lack class_probs/components, so only fill an empty list from it
-          setRows((cur) => cur.length ? cur : list.map((d) => ({
-            session_id: d.session_id, class: d.actor_class, class_probs: {}, novel: false, trust: d.trust, fraud_p: 0,
-            action: d.action, amount: d.amount, thresholds: {}, mandate_ok: d.mandate_ok, reasons: d.reasons, would_pass: [],
-            components: {}, latency_ms: d.latency_ms, ts: Date.parse(d.created_at) / 1000,
-          })));
+          setRows((cur) => cur.length ? cur : list.map(fromRow));
           list.forEach((d) => seen.current.add(d.session_id));
         } catch { /* keep trying */ }
       };
@@ -49,11 +52,7 @@ export function useDecisionFeed(max = 25) {
     // seed with history so the table is not empty on load
     api.decisions(max).then((list) => {
       list.forEach((d) => seen.current.add(d.session_id));
-      setRows((cur) => cur.length ? cur : list.map((d) => ({
-        session_id: d.session_id, class: d.actor_class, class_probs: {}, novel: false, trust: d.trust, fraud_p: 0,
-        action: d.action, amount: d.amount, thresholds: {}, mandate_ok: d.mandate_ok, reasons: d.reasons, would_pass: [],
-        components: {}, latency_ms: d.latency_ms, ts: Date.parse(d.created_at) / 1000,
-      })));
+      setRows((cur) => cur.length ? cur : list.map(fromRow));
     }).catch(() => {});
     connect();
     return () => { closed = true; ws?.close(); if (poll) clearInterval(poll); };

@@ -1,0 +1,9 @@
+# Sandboxed runner for LLM agents. Playwright's image ships Chromium and its system libraries.
+FROM mcr.microsoft.com/playwright/python:v1.66.0-noble
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+WORKDIR /app
+RUN pip install --break-system-packages httpx numpy
+COPY warrant/world.py warrant/__init__.py ./warrant/
+COPY bots ./bots
+USER pwuser
+ENTRYPOINT ["python", "bots/openrouter_agent.py"]

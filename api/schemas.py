@@ -27,11 +27,19 @@ class ScoreResult(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+class Volunteer(BaseModel):
+    """A consenting person contributing a labelled human session (see /volunteer)."""
+    pid: str = Field(min_length=4, max_length=32, pattern=r"^[A-Za-z0-9_-]+$", description="random pseudonymous id, no name")
+    consent: bool
+    assistive: bool = False   # screen reader / voice control / switch user: reported separately in the evaluation
+
+
 class StartBody(BaseModel):
     username: str
     fingerprint: dict[str, Any] = {}
     mandate: Optional[str] = None
     intent: Optional[str] = None
+    volunteer: Optional[Volunteer] = None
 
 
 class StartResult(BaseModel):

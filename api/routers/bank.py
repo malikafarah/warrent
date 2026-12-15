@@ -24,11 +24,14 @@ SIG_HEADERS = ("signature", "signature-input", "signature-agent")
 
 @router.post("/start", response_model=StartResult)
 def start(body: StartBody, request: Request, users: dict = Depends(get_users)):
+    if body.volunteer and not body.volunteer.consent:
+        raise HTTPException(400, "written consent is required to collect a volunteer session")
     uid = user_for(users, body.username)
     sid = uuid.uuid4().hex[:12]
     headers = {k.title(): v for k, v in request.headers.items() if k.lower() in SIG_HEADERS}
     sessions.create(sid, {"session_id": sid, "user_id": uid, "fingerprint": body.fingerprint, "headers": headers,
-                          "mandate": body.mandate, "stated_intent": body.intent, "events": []})
+                          "mandate": body.mandate, "stated_intent": body.intent, "events": [],
+                          "volunteer": body.volunteer.model_dump() if body.volunteer else None})
     payees = [{"id": p, "mcc": m} for m, ps in users[uid]["payees"].items() for p in ps]
     return {"session_id": sid, "user_id": uid, "payees": payees}
 
@@ -50,7 +53,7 @@ def pay(body: PayBody, db: Db = Depends(get_db), scorer: Scorer = Depends(get_sc
     mcc = next((m for m, ps in users[s["user_id"]]["payees"].items() if body.payee in ps), "P2P")
     t = s["events"][-1]["t"] if s["events"] else 0.0
     s["events"].append({"t": t, "type": "payment", "payee": body.payee, "mcc": mcc, "amount": body.amount})
-    result = scorer.score(Session.model_validate(s))
+    result = scorer.score(Session.model_validate({k: v for k, v in s.items() if k != "volunteer"}))
 
     # privacy: persist the decision, not the raw keystroke/mouse events
     db.merge(Decision(session_id=result["session_id"], user_id=s["user_id"], actor_class=result["class"],
@@ -61,5 +64,12 @@ def pay(body: PayBody, db: Db = Depends(get_db), scorer: Scorer = Depends(get_sc
     if settings.warrant_keep_raw:       # training-data collection only; never in production
         (DATA / "live").mkdir(exist_ok=True)
         (DATA / "live" / f"{s['session_id']}.json").write_text(json.dumps({**s, "result": result}), encoding="utf-8")
+    if s.get("volunteer"):               # explicit written consent was given on /volunteer; pseudonymous id only
+        v = s["volunteer"]
+        rec = {k: x for k, x in s.items() if k != "volunteer"}
+        rec["label"] = {"actor": "human", "fraud": 0, "source": "volunteer", "attack": None, "hard_mode": 0,
+                        "group": f"person-{v['pid']}", "assistive": bool(v["assistive"])}
+        with open(DATA / "volunteers.jsonl", "a", encoding="utf-8") as out:
+            out.write(json.dumps(rec) + "\n")
     broker.publish({"type": "decision", "ts": time.time(), "user_agent": s["fingerprint"].get("ua", ""), **result})
     return result
