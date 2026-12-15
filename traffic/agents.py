@@ -349,7 +349,10 @@ def run_agent(plan: Plan, model_spec: str, llm: LLM, *, base: str = BASE, seed: 
                 d.think()
             sid = wire.session_id or page.evaluate("window.__warrantSession")
             nap(0.2)
-            res = finish(plan, wire, sid, var_dir, mandate)
+            try:
+                res = finish(plan, wire, sid, var_dir, mandate)
+            except RuntimeError as e:  # say how the run ended, so a refusal is not mistaken for a crash
+                raise RuntimeError(f"{e}; ended={ended}, calls={calls}, last steps: {history[-4:]}") from e
         finally:
             browser.close()
     res["meta"] = {"model": model_spec, "calls": calls, "tokens_in": tin, "tokens_out": tout,

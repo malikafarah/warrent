@@ -154,7 +154,7 @@ def _entry(job: dict, opts: dict) -> dict:
         return {"job_id": job["job_id"], "budget": str(e)}
     except Exception as e:  # noqa: BLE001
         tb = scrub(traceback.format_exc(limit=3))
-        return {"job_id": job["job_id"], "error": f"{type(e).__name__}: {scrub(str(e))[:300]}", "tb": tb}
+        return {"job_id": job["job_id"], "error": f"{type(e).__name__}: {scrub(str(e))[:900]}", "tb": tb}
 
 
 def collect(out: Path, *, n: int = 0, seed: int = 0, concurrency: int = 1, agent_models: list[str] | None = None,
@@ -189,6 +189,7 @@ def collect(out: Path, *, n: int = 0, seed: int = 0, concurrency: int = 1, agent
         else:
             stats["error"] += 1
             print(f"error {r['job_id']}: {r['error']}", file=sys.stderr)
+            jsonl_append(out.with_suffix(".failed.jsonl"), {k: r[k] for k in ("job_id", "error")})
 
     if concurrency <= 1 or llm_factory:
         for j in todo:
