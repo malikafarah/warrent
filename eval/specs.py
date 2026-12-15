@@ -42,7 +42,11 @@ def _with_both_classes(d, unseen):
 
 
 def _unseen_model_fraud(d): return _with_both_classes(d, _unseen_model(d))
-def _unseen_attack_fraud(d): return _with_both_classes(d, d[(d.split == "heldout") & d.unseen_attack])
+def _unseen_attack_fraud(d):
+    """Unseen attacks that succeeded, against every legitimate test session. Attempts that paid nobody are left
+    out: a few of them would otherwise stand in for the whole legitimate class."""
+    hit = d[(d.split == "heldout") & d.unseen_attack & d.fraud_true]
+    return hit if hit.empty else pd.concat([hit, _test(d)[~_test(d).fraud_true]])
 
 
 @dataclass

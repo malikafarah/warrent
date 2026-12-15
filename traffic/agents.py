@@ -79,7 +79,7 @@ def parse_model(spec: str) -> tuple[str, str]:
 
 def _post(url: str, headers: dict, body: dict, timeout: float = 120) -> dict:
     last = ""
-    for attempt in range(3):
+    for attempt in range(7):
         try:
             r = httpx.post(url, headers=headers, json=body, timeout=timeout)
         except httpx.HTTPError as e:
@@ -90,7 +90,7 @@ def _post(url: str, headers: dict, body: dict, timeout: float = 120) -> dict:
             last = scrub(f"HTTP {r.status_code}: {r.text[:300]}")
             if r.status_code not in (429, 500, 502, 503, 529):
                 break
-        time.sleep(1 + attempt * 2)
+        time.sleep((1 + attempt * 2) if not last.startswith("HTTP 429") else random.uniform(5, 12) * (1 + attempt))
     raise LLMError(last)
 
 
