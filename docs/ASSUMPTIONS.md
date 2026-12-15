@@ -4,7 +4,7 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 
 ## Data and splits
 - A session is `real` if its origin is `volunteer` (a person using the mock bank) or `browser` (a script or agent driving a real browser against it). It is `simulated` if the events were produced without a browser. Real and simulated sessions are never put in one number. The headline is the real origin. `eval/RESULTS.md` also shows each single origin.
-- Volunteers gave written consent and are anonymous. Only engineered features and event metadata are kept; typed text and passwords are never stored (see `Event.length`, `Event.key`).
+- No volunteer session was collected, so there are zero real humans and the brief's 50-human minimum is not met. The 150 human sessions are simulated and are never called participants. If volunteers use the page, they consent first and stay anonymous; typed text and passwords are never stored (see `Event.length`, `Event.key`).
 - The train, test and held-out sets are split by `label.group` (a person or a script configuration). No group is in both train and test. `eval/results.json` records any overlap and the run warns if there is one.
 - "Held-out agent model" means a source `agent:<model>` that appears in the held-out set and never in training. "Held-out attack" means an attack name that never appears in training. Both are found from the data, not hard-coded.
 - Train and test sharing a group is an error. Held-out sessions may use scripts that are also in train or test, because the held-out attack runs on every script. Those overlaps are listed in the results.
@@ -14,9 +14,9 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 - Training and tuning use the train split only. The test and held-out splits are read once, by `eval.run`. Ablation retraining also uses the train split only.
 
 ## Labels
-- A payment is fraud if the session was planted or hijacked to reach a payee or amount the customer did not intend. Honest agents are `fraud = false`.
-- Hard mode levels 1 to 4 are as defined in the traffic generator. Level 0 is normal behaviour. The main actor metrics use level 0; levels 1 to 4 are separate rows.
-- "Assistive-technology user" is set by the volunteer when they consent. We assume the self-report is right.
+- A payment is fraud if the session was planted or hijacked to reach a payee or amount the customer did not intend, or an agent was given an attacker's payments as an ordinary task. Honest agents are `fraud = false`.
+- Hard mode levels 1 to 4 are as defined in the traffic generator. Level 0 is normal behaviour. The main actor metrics use level 0; levels 1 to 4 are separate rows. Bots ran levels 1 to 4. LLM agents ran level 0 and level 4 (31 of 142 sessions). No hard-mode bot group fell in the test split, so those rows are not attempted.
+- "Assistive-technology user" would be set by the volunteer when they consent, and the self-report would be assumed right. No such session exists, so these rows are not attempted.
 
 ## Scoring and cost
 - Cost uses `warrant.policy.cost`, which is the brief's default matrix. We did not change the values.
@@ -34,7 +34,7 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 ## Statistics
 - Intervals are 95% percentile bootstraps. We resample whole groups with replacement, 1,000 times by default, with a fixed seed. A draw where the metric is undefined (for example a single class) is skipped. If fewer than 20 draws remain, or there is one group, no interval is shown.
 - With few volunteers the real-origin intervals are wide. We show them and do not trim them.
-- Latency is `Decision.latency_ms` from the scorer, measured on the machine that ran the evaluation. It excludes network time. The report must name the CPU.
+- Latency is `Decision.latency_ms` from the scorer, measured on the machine that ran the evaluation. It excludes network time. The machine was an AMD EPYC 7763 with Python 3.12.3.
 
 ## Leakage audit
 - For each feature alone, a depth-3 decision tree is fitted on the train split and scored on the test split. We warn when one feature gives macro-F1 of 0.90 or more for the actor, or ROC-AUC of 0.95 or more for fraud. These cut-offs are ours. A warning means the task may be too easy, not that the model is wrong. The audit also runs pooled over all origins for the actor, and checks how well one feature tells simulated from real sessions (all sessions, and within each actor class), with the same 0.95 cut-off.
@@ -45,21 +45,24 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 ## Mandate and signatures
 - The cap `max_amount` in the mandate check applies to each payment, not to the session total. The scorer's amount and the cost matrix use the session total. A session of several payments, each under the cap, passes the cap check.
 - Frequency is counted across sessions through the ledger, which records a mandate's use only when a payment is allowed.
-- A request signature is verified against `var/agents.json`. No collected session carries Web Bot Auth headers, so the signature path is tested by unit tests only and no reported number depends on it.
+- A request signature is verified against `var/agents.json`. 43 of 142 agent sessions carry RFC 9421 signatures. No separate result measures what signatures add.
 - A mandate that is signed and in scope is treated as declaring "I am an agent". A session that declares itself an agent but moves like a person, or the reverse, is floored at step-up.
 
 ## Agents and data generation
 - Agent sessions come from our own page, our own task prompts and the models named in the report. Paid or closed APIs (Anthropic, an OpenAI-compatible gateway) are used only to generate these sessions.
-- Selenium, Stagehand and Skyvern are not built. Browser-use is written but was not run. PaySim is not used; customers and payment history are synthetic (`warrant.world`).
+- Selenium is built (two configurations, Selenium 4.55.0). Stagehand and Skyvern are not built. Browser-use is written and import-checked only. PaySim, a keystroke dataset, synthetic onboarding and safe delegation are not built or used; customers and payment history are synthetic (`warrant.world`).
 - The human typing-speed reference in `features.py` is one fixed number (median key-to-key time near 190 ms), not computed from a keystroke corpus.
-- Hard mode applies to scripts. TODO whether any agent sessions were collected in hard mode.
+- Hard mode applies to Playwright scripts and agents. 31 agent sessions ran at level 4.
+- Agents used for attacks were given plain payment lists and not told it was an attack. A page message planted for injection was followed by none of four models (32 sessions), so those sessions are labelled legitimate. Agent fraud sessions come from attacker-given tasks.
 
 ## Privacy
 - Stored sessions are event metadata: timings, pointer coordinates, element ids, and the length of typed or pasted text. Keys pressed in password fields are masked. Raw events are kept so features can be recomputed; they are not reduced to summary numbers and deleted.
 - A volunteer can ask for removal by volunteer id (`python -m warrant.api.volunteers delete <pid>`).
 
 ## Not claimed
-- That slow drain inside a mandate can be told apart from honest instalments. We report the held-out result and expect it to be weak.
+- That slow drain inside a mandate can be told apart from honest instalments. The held-out ROC-AUC is 0.666 (PR-AUC 0.627). Catching it needs history across sessions or a session-total cap.
+- Detection of successful prompt injection. No model was hijacked through page text.
+- Any result on real humans. There are none.
 - Results on simulated data say how well the model separates our generator's classes, not how well it works in a bank.
 - A bank would see different devices, traffic mix and fraud rates. The fraud rate in the test set is set by our generator.
 - Round 1 defined trust as 100(1 - p) only. We cap it when a hard rule applies (20 for a broken mandate, 40 for a required hold, 70 for a required step-up), because a session that breaks its mandate is not safe to let through even when the model sees little fraud. The caps are our choice, not learned. Fraud ROC-AUC uses the uncapped probability.

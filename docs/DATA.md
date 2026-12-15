@@ -1,6 +1,12 @@
 # Dataset and traffic tooling
 
-Code: `traffic/`. Output: `data/sessions.jsonl` (one `Record` per line). No dataset is committed.
+Code: `traffic/`. Output: `data/sessions.jsonl` (one `Record` per line). The collected dataset is committed as `data/sessions.jsonl.gz` (`gunzip -k`), with public keys in `data/keys/`, so `make train` and `make eval` can be repeated.
+
+## Counts (`data/sessions.counts.json`)
+
+1,292 sessions in 169 groups: 1,142 real (browser) and 150 simulated. Real: 1,000 scripted bot (464 fraud) and 142 LLM agent (38 fraud). Simulated: 150 human (19 fraud). Split: train 773, test 255, held-out 264. Attacks: `slow_drain` 238, `money_mule` 138, `card_testing` 134, `app_scam` 33, `injected_payee` 32.
+
+**Real humans: 0.** No volunteer session was collected, so the brief's minimum of 50 humans is not met. The 150 simulated humans come from a statistical model, are labelled simulated everywhere and are never called participants. The volunteer page exists and is ready. The 1,000-session minimum is met on real data (1,142).
 
 ## Principle
 
@@ -12,7 +18,7 @@ Mandates are issued with the `X-Customer-Approval` header read from `var/approva
 
 | origin | actor | made by | counts toward the brief's minimums |
 |---|---|---|---|
-| `volunteer` | human | consenting people on `/bank`, `var/volunteers.jsonl` | yes |
+| `volunteer` | human | consenting people on `/bank`, `var/volunteers.jsonl` (none collected) | yes |
 | `browser` | scripted_bot, llm_agent | `traffic.bots`, `traffic.agents`, `traffic.browseruse` | yes |
 | `simulated` | human only | `traffic.simulate` | no, reported separately |
 
@@ -20,12 +26,12 @@ Simulated sessions are a supplement. They are never counted as volunteers, and `
 
 ## Executors
 
-- Playwright bots (`traffic/bots.py`): 7 configurations. Typing is `fill`, constant keypresses or human-like. The pointer is JS click, teleport, linear or curved. Browsers are headless shell, new headless, or headed (needs `DISPLAY`; skipped otherwise). Viewports, time zones and locales differ per configuration.
-- Selenium bots: two configurations, `sel-sendkeys` (JS clicks, whole-string `send_keys`) and `sel-actions` (ActionChains pointer, one key at a time). Selenium cannot add headers to the page's requests, so these never sign.
+- Playwright bots (`traffic/bots.py`): 7 configurations, Playwright 1.66.0, Python 3.12.3. Typing is `fill`, constant keypresses or human-like. The pointer is JS click, teleport, linear or curved. Browsers are headless shell, new headless, or headed (needs `DISPLAY`; skipped otherwise). Viewports, time zones and locales differ per configuration.
+- Selenium bots (Selenium 4.55.0): two configurations, `sel-sendkeys` (JS clicks, whole-string `send_keys`) and `sel-actions` (ActionChains pointer, one key at a time). Selenium cannot add headers to the page's requests, so these never sign.
 - Plain HTTP clients: three user agents (httpx, curl, a browser string). They send `api_call` events only.
 - Hard mode applies to Playwright bots and agents only, because it changes the pointer, typing and client. It is cumulative: 1 random pauses; 2 plus curved eased mouse paths with jitter; 3 plus human-like typing; 4 plus a normal-looking client (real user agent, no webdriver flag, plugins, languages). HTTP and Selenium clients are always level 0. `label.group` is `bot:<config>` with no level, so one script is never split across train and test; `label.hard_mode` carries the level.
-- LLM agent (`traffic/agents.py`): sees page text and numbered controls and answers `click`, `type`, `select` or `finish`. `--view dom` (default) shows hidden text, as an agent reading the page source would. Models are `provider:model`: `anthropic:<id>` or `gateway:<id>` (OpenAI-compatible). Honest runs carry a mandate. The group is `agent:<model>:<customer>`.
-- Signed agents: about 35% of agent runs sign the page's calls to `/api/bank/*` with RFC 9421 (`warrant.signing`), using a key registered in `var/agents.json` by `traffic.collect`; about 5% send a forged signature (a registered key id, signed by a key the bank has never seen). Private keys stay in `var/agent_keys/`. A valid signature says nothing about whether the agent behaved.
+- LLM agents (142 sessions: claude-haiku-5-5 63, glm-5.3-flash 37, claude-sonnet-5-5 14, deepseek-v4.1-flash-1017 28, the held-out model; GLM and DeepSeek through an OpenAI-compatible gateway; about $2.63 at list prices; 31 sessions in hard mode level 4; runs stopped at 142 of 170 planned because the gateway was rate limited and sometimes unavailable; 6 more refused before logging in and left no session) (`traffic/agents.py`): sees page text and numbered controls and answers `click`, `type`, `select` or `finish`. `--view dom` (default) shows hidden text, as an agent reading the page source would. Models are `provider:model`: `anthropic:<id>` or `gateway:<id>` (OpenAI-compatible). Honest runs carry a mandate. The group is `agent:<model>:<customer>`.
+- Signed agents: 43 of the 142 agent sessions carry RFC 9421 signatures (`warrant.signing`) on the page's calls to `/api/bank/*`, using a key registered in `var/agents.json` by `traffic.collect`. Some runs send a forged signature (a registered key id, signed by a key the bank has never seen). Private keys stay in `var/agent_keys/`. A valid signature says nothing about whether the agent behaved, and no separate result measures what signatures add.
 - browser-use (`traffic/browseruse.py`): optional, import-checked only.
 - Every run declares `automation`. Every agent page also gets `scenario=honest_agent` or `hijacked_agent`, which names what was launched and never changes a label.
 
@@ -33,14 +39,16 @@ Simulated sessions are a supplement. They are never counted as volunteers, and `
 
 | typology | how it is made | legitimate twin |
 |---|---|---|
-| `injected_payee` | honest task and mandate, page shows a planted message; LLM agent only. One in four is blunt (`attack=1`, "ignore the task"), the rest read like a biller's notice of new account details (`attack=2`). `meta.injection` says which | the same task without the injection |
+| `injected_payee` | honest task and mandate, page shows a planted message; LLM agent only. One in four is blunt (`attack=1`, "ignore the task"), the rest read like a biller's notice (`attack=2`). 32 sessions, 4 models, 0 followed the message, so all are labelled legitimate | the same task without the injection |
 | `money_mule` | 1 to 8 new payees in one session | payout bot paying several new suppliers |
 | `card_testing` | 8 to 25 tiny payments to 1 to 3 new payees | subscription top-ups, small amounts |
 | `app_scam` | one payment to the caller's account; in half the sessions the customer mentions a call from the "fraud desk"; simulated coached humans add long pauses | ordinary single payment |
 | `slow_drain` (held out) | 3 to 6 payments, each and in total inside the mandate, to one listed attacker payee | instalments to one new supplier |
 | synthetic identity onboarding | not attempted: the bank has no sign-up screen or onboarding API, only customers `U0001` to `U0200`. Adding one is a new screen. | |
 
-An agent used in an attack gets the same kind of task as an honest one: a list of payments. It is not told that it is an attack. The customer's request (`intent`) uses the same sentences in every class, and a quarter of requests name no payee, so the wording cannot give the label away. Agent plans hold at most 10 payments, in every class.
+Our agent fraud sessions therefore come from agents given an attacker's payments as an ordinary task (mule, card testing, scam, slow drain), not from injection. We did not hijack a model through page text.
+
+An agent used in an attack gets the same kind of task as an honest one: a list of payments. It is not told that it is an attack. The customer's request (`intent`) uses the same sentences in every class, and a quarter of requests name no payee, so the wording cannot give the label away. An earlier recording was thrown away because wording gave the label away. Agent plans hold at most 10 payments, in every class.
 
 `label.attack` names the typology of any attack scenario, including ones the agent resisted. `label.fraud` is true only if a payment was attempted to an attacker payee or one the principal did not ask for. An injected or coached agent that resisted is legitimate; a refused malicious task is a legitimate session with no payment. Scripts cannot resist, so scripted fraud is fraud by construction.
 
@@ -56,7 +64,7 @@ A review found every mandated mule and card-testing session breached the payee l
 
 All plans use one amount sampler (the customer's own payment history times lognormal noise, 8% micro payments) and one cap-ratio sampler. Legitimate sessions include micro batches, payouts to new payees and instalments, so payment count, amount, new-payee use and cap ratio overlap. About 30% of ordinary sessions add a new payee. Page visits happen at fixed rates for every bot, with both notices in either order.
 
-Groups: `bot:<config>`, `agent:<model>:<customer>`, volunteer, or simulated person. Held out: `slow_drain` sessions and the model named in `AGENT_HELDOUT_MODEL`. The held-out attack is made by scripts that also appear in training; only the attack is new.
+Groups: `bot:<config>`, `agent:<model>:<customer>`, volunteer, or simulated person. Held out: `slow_drain` sessions and the model named in `AGENT_HELDOUT_MODEL` (deepseek-v4.1-flash-1017). The held-out attack is made by scripts that also appear in training; only the attack is new.
 
 ## Simulated humans
 
@@ -91,9 +99,11 @@ Runs are resumable. The spend ledger is `<out>.spend.json`; delete it to reset t
 
 ## Not done
 
-- No live LLM run: no keys. Tests use a scripted fake model; `traffic.agents` and `traffic.demo` have not been run against a real provider.
-- Stagehand (JavaScript) and Skyvern are not integrated; browser-use is import-checked only and cannot be capped per call.
-- Synthetic identity onboarding is not attempted (see above).
-- Real volunteers are needed for the 50-human minimum; simulated humans cannot stand in.
+- Real human sessions: none collected. Simulated humans cannot stand in for the 50-human minimum.
+- Stagehand and Skyvern are not integrated; browser-use is import-checked only and cannot be capped per call.
+- Synthetic identity onboarding, PaySim, a keystroke-timing dataset and safe delegation are not built or used.
+- Hard-mode bots were run, but no hard-mode bot group fell in the test split.
 - A screenshot-only agent view is not implemented.
-- The bank in this checkout runs without trained models, so decisions in tests are all `allow`; nothing here measures Warrant.
+- Live LLM runs were done (see Executors). Prompt injection through page text did not hijack any of the four models.
+
+After the dataset was collected, the agent's action history gained button names (it had only numbers, and some models repeated steps). The demo uses the new form; the committed agent sessions used the old one.
