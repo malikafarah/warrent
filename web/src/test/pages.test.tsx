@@ -42,7 +42,7 @@ describe('results', () => {
 describe('volunteer', () => {
   beforeEach(() => { localStorage.clear(); });
 
-  it('needs explicit consent, then keeps a pseudonymous id and shows progress out of 9', async () => {
+  it('needs explicit consent, then keeps a pseudonymous id and shows progress out of 25', async () => {
     render(<Volunteer />);
     const u = userEvent.setup();
     await u.click(screen.getByRole('button', { name: /Start the first session/ }));
@@ -54,7 +54,7 @@ describe('volunteer', () => {
     const stored = JSON.parse(localStorage.getItem('warrant.volunteer')!);
     expect(stored).toMatchObject({ consent: true, assistive: true, sessions: [] });
     expect(stored.pid).toMatch(/^V-[A-Z0-9]{5}$/);
-    expect(screen.getByText('0 of 9 done')).toBeTruthy();
+    expect(screen.getByText('0 of 25 done')).toBeTruthy();
     const link = screen.getByRole('link', { name: /Open the practice bank/ });
     expect(link.getAttribute('href')).toBe(`/bank?volunteer=${stored.pid}`);
   });
@@ -63,7 +63,7 @@ describe('volunteer', () => {
     localStorage.setItem('warrant.volunteer', JSON.stringify({ pid: 'V-ABCDE', consent: true, assistive: false, sessions: ['a', 'b'] }));
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<Volunteer />);
-    expect(screen.getByText('2 of 9 done')).toBeTruthy();
+    expect(screen.getByText('2 of 25 done')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /Clear my id/ }));
     expect(localStorage.getItem('warrant.volunteer')).toBeNull();
     expect(screen.getByRole('heading', { name: /Help test a bank fraud check/ })).toBeTruthy();
