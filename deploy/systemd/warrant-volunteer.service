@@ -1,0 +1,53 @@
+[Unit]
+Description=Warrant API, volunteer mode (records consented sessions, no model)
+After=network.target
+ConditionPathExists=/opt/warrant/.venv/bin/uvicorn
+
+[Service]
+Type=simple
+User=warrant
+Group=warrant
+WorkingDirectory=/opt/warrant
+EnvironmentFile=/etc/warrant/warrant-volunteer.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# One worker on purpose: open sessions live in this process's memory. More workers would lose them.
+ExecStart=/opt/warrant/.venv/bin/uvicorn warrant.api.main:app --host 127.0.0.1 --port 8181 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header --timeout-graceful-shutdown 5
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+# Hardening. The service only reads /opt/warrant and writes its own state directory.
+UMask=0077
+StateDirectory=warrant/volunteer
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# The API needs no outbound network. Loopback only.
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=1G
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

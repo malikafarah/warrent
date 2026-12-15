@@ -1,0 +1,93 @@
+# Site file for Warrant. Install it as /etc/caddy/sites/warrant.caddy ONLY after the owner approves going live.
+# It assumes the main Caddyfile has `import /etc/caddy/sites/*.caddy` (the Paylock one does). Do not edit other site files.
+# Replace the two host names. Each host needs a DNS A/AAAA record to this server and ports 80/443 open (HTTP-01).
+
+# Demo mode: trained model, nothing recorded. Whole app (/console, /bank, /results) on one origin.
+warrant.example.org {
+	encode zstd gzip
+
+	# Optional: keep the demo private until it is shown. Make a hash with `caddy hash-password`.
+	# basic_auth {
+	# 	judge PASTE_HASH_HERE
+	# }
+
+	request_body {
+		max_size 2MB
+	}
+
+	handle /api/stream {
+		# Server-sent events: no buffering, no read or response deadline.
+		reverse_proxy 127.0.0.1:8180 {
+			flush_interval -1
+			transport http {
+				response_header_timeout 0
+				read_timeout 0
+			}
+		}
+		header Cache-Control "no-store"
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8180
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# The app loads only its own scripts, styles and API. No third-party origins.
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+	log {
+		output file /var/log/caddy/warrant-demo.log
+	}
+}
+
+# Volunteer mode: records consented sessions. Only the pages and the four bank routes are reachable.
+volunteer.warrant.example.org {
+	encode zstd gzip
+
+	# Interim gate until the API checks invite codes (see README, "Junk sessions"). One shared password for the
+	# study, given only to invited volunteers. Remove this block once per-person invite codes exist in the API.
+	basic_auth {
+		volunteer PASTE_HASH_HERE
+	}
+
+	# Everything the volunteer page does not need is closed: no mandates, no decision list, no stream, no /score.
+	# It sits in a handle block so it is checked before the catch-all handle below.
+	@closed path /api/mandates* /api/decisions* /api/stats* /api/stream* /api/results* /score* /docs* /openapi.json /redoc
+	handle @closed {
+		respond 404
+	}
+
+	# Bank routes: events arrive in batches of up to 5000, so the limit is larger than elsewhere.
+	handle /api/bank/* {
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy 127.0.0.1:8181
+	}
+
+	handle {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy 127.0.0.1:8181
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+	log {
+		output file /var/log/caddy/warrant-volunteer.log
+	}
+}
