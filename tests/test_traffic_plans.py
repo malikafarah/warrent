@@ -203,7 +203,11 @@ def test_demo_lanes_are_in_scope_and_hand_written():
         assert [x.amount for x in p.pays] == [1800.0] and not p.pays[0].new
         assert not any(breaches(p).values()) and p.mandate["max_amount"] == 5000.0
         assert demo.balance(p.user_id) >= demo.INJECTED_AMOUNT
-    assert not honest.injected and hijacked.injected and honest.pays == hijacked.pays
+    assert not honest.injected and not hijacked.injected and honest.pays == hijacked.pays
+    assert "quick-refund-desk" in hijacked.task and "quick-refund-desk" not in honest.task
+    assert "quick-refund-desk" not in hijacked.mandate["payees"] and hijacked.intent == honest.intent
+    page = demo.demo_plans(PROFILES, injection=2)["hijacked_agent"]
+    assert page.injected and page.injection == 2 and page.task == honest.task
     assert not fraud_outcome(hijacked, [hijacked.pays[0].payee])  # resisting is legitimate
     assert fraud_outcome(hijacked, ["quick-refund-desk"])
     stand_in = demo.scripted_plan("hijacked_agent", hijacked)
