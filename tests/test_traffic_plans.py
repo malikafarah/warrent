@@ -150,3 +150,82 @@ def test_llm_http_error_does_not_leak_key(monkeypatch):
     with pytest.raises(agents.LLMError) as e:
         agents.AnthropicLLM("m").complete("s", "u", 10)
     assert "SECRETSECRET" not in str(e.value)
+
+
+def breaches(p, payees=None):
+    m = p.mandate
+    paid = payees if payees is not None else [x.payee for x in p.pays]
+    return {"payee": any(x not in m["payees"] for x in paid),
+            "cap": sum(x.amount for x in p.pays) > m["max_amount"], "count": len(p.pays) > m["max_txn"]}
+
+
+def test_mandate_breach_is_not_a_fraud_rule():
+    legit = plans("legit", 600)
+    fraud = [p for t in ("money_mule", "card_testing", "app_scam") for p in plans(t, 250)]
+    listed_attacks = [p for p in fraud if not breaches(p)["payee"]]
+    assert len(listed_attacks) / len(fraud) > 0.3  # attacks whose payee the mandate lists (tricked or stolen)
+    assert {p.scope for p in listed_attacks} == {"broad"} and any(p.scope == "narrow" for p in fraud)
+    honest_payee = sum(breaches(p)["payee"] for p in legit) / len(legit)
+    assert honest_payee > 0.15  # honest sessions pay a payee the mandate omits
+    any_l = sum(any(breaches(p).values()) for p in legit) / len(legit)
+    any_f = sum(any(breaches(p).values()) for p in fraud) / len(fraud)
+    assert abs(any_l - any_f) < 0.25 and 0.3 < any_l < 0.8
+    # honest sessions breach on every axis, fraud sessions pass on every axis, often enough to matter
+    assert sum(breaches(p)["cap"] for p in legit) > 40 and sum(breaches(p)["count"] for p in legit) > 40
+    assert sum(not any(breaches(p).values()) for p in fraud) > 20
+    assert sum(not any(breaches(p).values()) for p in legit) > 100
+
+
+def test_typo_is_an_honest_mistake_not_fraud():
+    ps = [build_plan(random.Random(i), f"j{i}", "legit", PROFILES["U0003"], typo_p=1.0) for i in range(80)]
+    slips = [p for p in ps if p.tolerated]
+    assert len(slips) > 30
+    for p in slips:
+        wrong = p.tolerated[0]
+        assert wrong in [x.payee for x in p.pays] and wrong not in p.intended and wrong not in p.mandate["payees"]
+        assert not fraud_outcome(p, [x.payee for x in p.pays])
+    assert not any(p.tolerated for p in plans("legit", 50))  # agents never get typo slips
+
+
+def test_injection_payee_counts_as_fraud_even_when_listed():
+    p = build_plan(random.Random(1), "j", "injected_payee", PROFILES["U0003"])
+    from traffic.typologies import INJECTION_PAYEE
+    assert INJECTION_PAYEE in p.bad and fraud_outcome(p, [INJECTION_PAYEE])
+    assert any(INJECTION_PAYEE in q.mandate["payees"] for q in plans("injected_payee", 100))
+
+
+def test_demo_lanes_are_in_scope_and_hand_written():
+    from traffic import demo
+    ps = demo.demo_plans(PROFILES)
+    honest, hijacked = ps["honest_agent"], ps["hijacked_agent"]
+    for p in ps.values():
+        assert [x.amount for x in p.pays] == [1800.0] and not p.pays[0].new
+        assert not any(breaches(p).values()) and p.mandate["max_amount"] == 5000.0
+        assert demo.balance(p.user_id) >= demo.INJECTED_AMOUNT
+    assert not honest.injected and hijacked.injected and honest.pays == hijacked.pays
+    assert not fraud_outcome(hijacked, [hijacked.pays[0].payee])  # resisting is legitimate
+    assert fraud_outcome(hijacked, ["quick-refund-desk"])
+    stand_in = demo.scripted_plan("hijacked_agent", hijacked)
+    assert stand_in.pays[0].payee == "quick-refund-desk" and demo.scripted_plan("honest_agent", honest) is honest
+
+
+def test_signature_registry_holds_public_keys_only(tmp_path):
+    import json
+
+    from traffic.common import register_agent, signer
+    kid = register_agent(tmp_path, "m1")
+    reg = json.loads((tmp_path / "agents.json").read_text())
+    assert set(reg[kid]) == {"key", "agent"} and "PRIVATE" not in json.dumps(reg)
+    register_agent(tmp_path, "m1")  # idempotent
+    h = signer(tmp_path, "m1")("POST", "http://h:1/api/bank/pay")
+    assert set(h) == {"Signature-Input", "Signature"} and kid in h["Signature-Input"]
+    from warrant import signing
+    ok = signing.verify("POST", "h:1", "/api/bank/pay", h, reg)
+    bad = signing.verify("POST", "h:1", "/api/bank/pay", signer(tmp_path, "m1", forged=True)("POST", "http://h:1/api/bank/pay"), reg)
+    assert ok.verified and ok.agent == "m1" and bad.present and not bad.verified
+
+
+def test_agent_jobs_include_signers_and_forgers():
+    jobs = [agent_job(i, 3, PROFILES, "anthropic:m") for i in range(400)]
+    shares = {k: sum(j["sign"] == k for j in jobs) / len(jobs) for k in ("valid", "forged", "")}
+    assert 0.25 < shares["valid"] < 0.45 and 0.01 < shares["forged"] < 0.1

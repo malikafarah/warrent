@@ -10,7 +10,7 @@ dependencies = [
 ]
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
-traffic = ["playwright>=1.48", "anthropic>=0.40", "openai>=1.50"]
+traffic = ["playwright>=1.48", "selenium>=4.25"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

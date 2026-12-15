@@ -31,12 +31,15 @@ from .common import (
     make_label,
     make_record,
     read_jsonl,
+    register_agent,
     scrub,
+    signer,
 )
 from .typologies import build_plan
 
 BOT_MIX = {"legit": 55, "money_mule": 13, "card_testing": 13, "slow_drain": 19}
 AGENT_MIX = {"legit": 38, "injected_payee": 22, "app_scam": 10, "money_mule": 8, "card_testing": 8, "slow_drain": 14}
+SIGNED_SHARE, FORGED_SHARE = 0.35, 0.05  # agents that sign their requests with a registered key, and forgers
 HARD_MIX = {0: 55, 1: 9, 2: 9, 3: 9, 4: 18}
 
 
@@ -70,9 +73,11 @@ def bot_job(i: int, seed: int, profiles: dict[str, Profile], hard: int | None = 
     uid = rng.choice(sorted(profiles))
     typ = _pick(rng, BOT_MIX)
     jid = f"b{seed}-{i:05d}"
-    plan = build_plan(rng, jid, typ, profiles[uid])
-    return {"job_id": jid, "kind": "bot", "config": rng.choice(sorted(CONFIGS)),
-            "hard": _pick(rng, HARD_MIX) if hard is None else hard, "seed": rng.getrandbits(31),
+    plan = build_plan(rng, jid, typ, profiles[uid], typo_p=0.05)
+    config = rng.choice(sorted(CONFIGS))
+    level = _pick(rng, HARD_MIX) if hard is None else hard
+    return {"job_id": jid, "kind": "bot", "config": config,
+            "hard": level if CONFIGS[config].kind == "pw" else 0, "seed": rng.getrandbits(31),
             "use_mandate": rng.random() < 0.5, "plan": plan.to_json()}
 
 
@@ -82,7 +87,9 @@ def agent_job(i: int, seed: int, profiles: dict[str, Profile], model: str, hard:
     typ = _pick(rng, AGENT_MIX)
     jid = f"a{seed}-{abs(hash_str(model)) % 10**6:06d}-{i:05d}"
     plan = build_plan(rng, jid, typ, profiles[uid])
+    r = rng.random()
     return {"job_id": jid, "kind": "agent", "model": model, "hard": hard, "seed": rng.getrandbits(31),
+            "sign": "valid" if r < SIGNED_SHARE else "forged" if r < SIGNED_SHARE + FORGED_SHARE else "",
             "plan": plan.to_json()}
 
 
@@ -107,7 +114,8 @@ def run_job(job: dict, opts: dict, llm_factory=None) -> dict:
         res = run_bot(plan, cfg, base=opts["base"], seed=job["seed"], var_dir=var_dir,
                       use_mandate=job["use_mandate"])
         label = make_label(plan, res["paid"], actor="scripted_bot",
-                           source="http" if cfg.kind == "http" else "playwright", origin="browser",
+                           source={"http": "http", "selenium": "selenium"}.get(cfg.kind, "playwright"),
+                           origin="browser",
                            group=cfg.group, hard=job["hard"])
         meta = {"config": cfg.name}
     else:
@@ -118,14 +126,16 @@ def run_job(job: dict, opts: dict, llm_factory=None) -> dict:
         llm = llm_factory(spec) if llm_factory else make_llm(spec)
         res = run_agent(plan, spec, llm, base=opts["base"], seed=job["seed"], hard=job["hard"], var_dir=var_dir,
                         meter=meter, view=opts.get("view", "dom"),
-                        scenario="honest_agent" if plan.typology == "legit" else "hijacked_agent")
+                        scenario="honest_agent" if plan.typology == "legit" else "hijacked_agent",
+                        sign=signer(var_dir, parse_model(spec)[1], forged=job["sign"] == "forged")
+                        if job.get("sign") else None)
         model = parse_model(spec)[1]
         label = make_label(plan, res["paid"], actor="llm_agent", source=f"agent:{model}", origin="browser",
-                           group=f"agent:{model}:{plan.user_id}" + (f"+h{job['hard']}" if job["hard"] else ""),
+                           group=f"agent:{model}:{plan.user_id}",
                            hard=job["hard"], heldout=is_heldout(spec))
         meta = res["meta"]
     rec = make_record(res["session"], label)
-    meta.update(typology=plan.typology, paid=len(res["paid"]), events_from=res["events_from"],
+    meta.update(typology=plan.typology, scope=plan.scope, sign=job.get("sign", ""), paid=len(res["paid"]), events_from=res["events_from"],
                 actions=[d.get("action") for d in res["decisions"]],
                 resisted=bool(plan.typology != "legit" and not label["fraud"]))
     return {"job_id": job["job_id"], "record": rec, "meta": meta}
@@ -152,6 +162,7 @@ def collect(out: Path, *, n: int = 0, seed: int = 0, concurrency: int = 1, agent
     jobs = [bot_job(i, seed, profiles, hard) for i in range(n)]
     for m in agent_models or []:
         parse_model(m)
+        register_agent(var_dir, parse_model(m)[1])  # its public key goes into var/agents.json
         jobs += [agent_job(i, seed, profiles, m, hard or 0) for i in range(agent_n)]
     done = {r.get("job_id") for r in read_jsonl(out)}
     todo = [j for j in jobs if j["job_id"] not in done]

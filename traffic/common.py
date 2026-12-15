@@ -55,6 +55,8 @@ class Plan:
     mandate: dict | None = None  # parameters sent to POST /api/mandates
     intent: str | None = None
     heldout: bool = False
+    tolerated: list[str] = field(default_factory=list)  # honest slips (a mistyped payee): not fraud
+    scope: str = ""  # how the mandate relates to the attack: narrow, broad (attacker payee listed) or ""
 
     def to_json(self) -> dict:
         return asdict(self)
@@ -68,7 +70,13 @@ class Plan:
 
 def fraud_outcome(plan: Plan, paid: list[str]) -> bool:
     """Label by outcome: fraud only if a payment was attempted to an attacker or an unintended payee."""
-    return any(p in plan.bad or (bool(plan.intended) and p not in plan.intended) for p in paid)
+    return any(p in plan.bad or (bool(plan.intended) and p not in plan.intended and p not in plan.tolerated)
+               for p in paid)
+
+
+def fmt_amount(x: float) -> str:
+    """What the page's parser accepts: digits with at most two decimals, no exponent."""
+    return f"{x:.2f}".rstrip("0").rstrip(".") if x != int(x) else str(int(x))
 
 
 # ---------------------------------------------------------------- amounts and caps (shared by every class)
@@ -115,10 +123,74 @@ def load_profiles() -> dict[str, Profile]:
 
 # ---------------------------------------------------------------- bank API
 
-def issue_mandate(base: str, params: dict, timeout: float = 15) -> str:
-    r = httpx.post(f"{base}/api/mandates", json=params, timeout=timeout)
+def approval_token(var_dir: Path = VAR_DIR) -> str:
+    """Stands for the customer approving on their own device; the bank writes it on first start."""
+    env = os.environ.get("WARRANT_APPROVAL_TOKEN")
+    if env:
+        return env
+    return (Path(var_dir) / "approval_token").read_text(encoding="utf-8").strip()
+
+
+def issue_mandate(base: str, params: dict, var_dir: Path = VAR_DIR, timeout: float = 15) -> str:
+    r = httpx.post(f"{base}/api/mandates", json=params, timeout=timeout,
+                   headers={"X-Customer-Approval": approval_token(var_dir)})
     r.raise_for_status()
     return r.json()["token"]
+
+
+# ---------------------------------------------------------------- signed agents (RFC 9421, Web Bot Auth)
+
+def agent_keyid(name: str) -> str:
+    return "kid-" + re.sub(r"[^A-Za-z0-9_-]", "-", name)[:48]
+
+
+def register_agent(var_dir: Path, name: str) -> str:
+    """Create (once) an Ed25519 key for this agent and list its public half in var/agents.json."""
+    import base64
+    import fcntl
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    kid = agent_keyid(name)
+    keydir = Path(var_dir) / "agent_keys"
+    keydir.mkdir(parents=True, exist_ok=True)
+    reg = Path(var_dir) / "agents.json"
+    with open(Path(var_dir) / "agents.lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        pem = keydir / f"{kid}.pem"
+        if not pem.exists():
+            fd = os.open(pem, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(Ed25519PrivateKey.generate().private_bytes(
+                    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        key = serialization.load_pem_private_key(pem.read_bytes(), password=None)
+        pub = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+        directory = json.loads(reg.read_text()) if reg.exists() else {}
+        directory[kid] = {"key": base64.urlsafe_b64encode(pub).decode().rstrip("="), "agent": name}
+        reg.write_text(json.dumps(directory))
+    return kid
+
+
+def signer(var_dir: Path, name: str, forged: bool = False):
+    """Callable (method, url) -> signature headers. A forged signature claims the registered keyid but is
+    made with a key the bank has never seen."""
+    from urllib.parse import urlparse
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from warrant import signing
+    kid = agent_keyid(name)
+    if forged:
+        key = Ed25519PrivateKey.generate()
+    else:
+        key = serialization.load_pem_private_key((Path(var_dir) / "agent_keys" / f"{kid}.pem").read_bytes(),
+                                                 password=None)
+
+    def headers(method: str, url: str) -> dict[str, str]:
+        u = urlparse(url)
+        return signing.sign(method, u.netloc, u.path, key, kid)
+    return headers
 
 
 def fetch_collected(var_dir: Path, session_id: str, wait_s: float = 5.0) -> dict | None:

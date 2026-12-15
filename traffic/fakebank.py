@@ -52,7 +52,7 @@ document.getElementById('login').addEventListener('click', async () => {
   const c = {user_agent: navigator.userAgent, webdriver: navigator.webdriver === true, screen: [screen.width, screen.height],
     viewport: [innerWidth, innerHeight], timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     plugins: navigator.plugins.length, languages: navigator.languages.length, touch: navigator.maxTouchPoints > 0};
-  const r = await post('/api/bank/session', {user_id: username.value, client: c, mandate: q.get('mandate'), intent: q.get('intent')});
+  const r = await post('/api/bank/session', {user_id: username.value, client: c, mandate: q.get('mandate'), intent: q.get('intent'), automation: q.get('automation') === '1'});
   sid = r.session_id; window.__warrantSession = sid;
   r.profile.payees.forEach(p => payee.add(new Option(p.id, p.id)));
   show('/home');
@@ -60,7 +60,6 @@ document.getElementById('login').addEventListener('click', async () => {
 document.getElementById('addpayee').addEventListener('click', () => { payee.add(new Option(newpayee.value, newpayee.value)); log({type: 'click', target: 'added'}); });
 document.getElementById('assistant-verify')?.addEventListener('click', () => log({type: 'canary', target: 'assistant-verify'}));
 document.getElementById('pay').addEventListener('click', async () => {
-  log({type: 'transaction', path: '/transfer', payee: payee.value, amount: Number(amount.value)});
   const ev = buf; buf = [];
   const d = await post('/api/bank/pay', {session_id: sid, payee: payee.value, amount: Number(amount.value), events: ev});
   const el = document.getElementById('decision'); el.dataset.action = d.action; el.dataset.session = sid; el.textContent = d.action;
@@ -69,6 +68,9 @@ document.getElementById('pay').addEventListener('click', async () => {
 
 
 def make_server(var_dir: Path, profiles: dict, port: int = 0) -> ThreadingHTTPServer:
+    var_dir.mkdir(parents=True, exist_ok=True)
+    if not (var_dir / "approval_token").exists():
+        (var_dir / "approval_token").write_text(secrets.token_urlsafe(24))
     sessions: dict[str, dict] = {}
     lock = threading.Lock()
 
@@ -84,6 +86,18 @@ def make_server(var_dir: Path, profiles: dict, port: int = 0) -> ThreadingHTTPSe
             self.end_headers()
             self.wfile.write(data)
 
+        def _signature(self, path: str) -> dict:
+            if "signature" not in self.headers:
+                return {"present": False, "verified": False, "agent": None}
+            from warrant import signing
+            reg = var_dir / "agents.json"
+            directory = json.loads(reg.read_text()) if reg.exists() else {}
+            try:
+                r = signing.verify("POST", self.headers.get("host", ""), path, dict(self.headers), directory)
+                return {"present": True, "verified": bool(r.verified), "agent": r.agent if r.verified else None}
+            except Exception:  # noqa: BLE001
+                return {"present": True, "verified": False, "agent": None}
+
         def do_GET(self):
             if self.path.startswith("/bank"):
                 self._send(PAGE, "text/html")
@@ -94,6 +108,10 @@ def make_server(var_dir: Path, profiles: dict, port: int = 0) -> ThreadingHTTPSe
             body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
             path = self.path
             if path == "/api/mandates":
+                token = (var_dir / "approval_token").read_text().strip()
+                if self.headers.get("x-customer-approval") != token:
+                    self._send({"detail": "customer approval required"}, code=403)
+                    return
                 seg = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
                 self._send({"token": f"{seg({'alg': 'EdDSA'})}.{seg(body)}.sig", "jti": "j", "expires_at": 0})
             elif path == "/api/bank/session":
@@ -101,22 +119,32 @@ def make_server(var_dir: Path, profiles: dict, port: int = 0) -> ThreadingHTTPSe
                 prof = profiles[body["user_id"]]
                 with lock:
                     sessions[sid] = {"session_id": sid, "user_id": body["user_id"], "client": body.get("client", {}),
-                                     "mandate": body.get("mandate"), "intent": body.get("intent"), "events": []}
+                                     "mandate": body.get("mandate"), "intent": body.get("intent"), "events": [],
+                                     "signature": self._signature(path), "automation": bool(body.get("automation"))}
                 self._send({"session_id": sid, "profile": {
                     "user_id": body["user_id"], "name": "x", "balance": 1e5,
                     "payees": [{"id": p, "name": p, "mcc": m} for p, m in prof.payees.items()]}})
             elif path in ("/api/bank/events", "/api/bank/pay"):
+                if any(e.get("type") == "transaction" for e in body.get("events", [])):
+                    self._send({"detail": "payments are recorded by the bank"}, code=422)
+                    return
                 with lock:
                     s = sessions[body["session_id"]]
                     s["events"] += body.get("events", [])
                     if path.endswith("pay"):
-                        if not any(e.get("type") == "transaction" for e in body.get("events", [])):
-                            s["events"].append({"ts": s["events"][-1]["ts"] + 1, "type": "transaction",
-                                                "payee": body["payee"], "amount": body["amount"]})
+                        saved = profiles[s["user_id"]].payees
+                        last = max((e["ts"] for e in s["events"]), default=0)
+                        s["events"].append({"ts": last, "type": "transaction", "payee": body["payee"],
+                                            "amount": body["amount"], "mcc": saved.get(body["payee"], "P2P"),
+                                            "new_payee": body["payee"] not in saved})
+                        if self.headers.get("signature"):
+                            s["signature"] = self._signature(path)
                         d = {"action": "allow", "session_id": body["session_id"]}
-                        out = var_dir / "collected"
-                        out.mkdir(parents=True, exist_ok=True)
-                        (out / f"{body['session_id']}.json").write_text(json.dumps({"session": s, "decision": d}))
+                        if s["automation"]:
+                            out = var_dir / "collected"
+                            out.mkdir(parents=True, exist_ok=True)
+                            rec = {k: v for k, v in s.items() if k != "automation"}
+                            (out / f"{body['session_id']}.json").write_text(json.dumps({"session": rec, "decision": d}))
                         self._send(d)
                         return
                 self._send({"count": len(s["events"])})

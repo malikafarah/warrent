@@ -25,13 +25,12 @@ import httpx
 from .common import (
     BASE,
     PASSWORD,
-    TIMEZONES,
     UAS,
     VAR_DIR,
-    VIEWPORTS,
     Plan,
     Wire,
     fetch_collected,
+    fmt_amount,
     issue_mandate,
     paid_from_session,
 )
@@ -51,7 +50,7 @@ class SkipConfig(Exception):
 @dataclass(frozen=True)
 class BotConfig:
     name: str
-    kind: str = "pw"  # pw | http
+    kind: str = "pw"  # pw | selenium | http
     typing: str = "fill"  # fill | constant | human
     pointer: str = "js"  # js | teleport | linear | curve
     browser: str = "headless"  # headless | new | headed
@@ -65,7 +64,7 @@ class BotConfig:
 
     @property
     def group(self) -> str:
-        return f"bot:{self.name}" + (f"+h{self.hard}" if self.hard else "")
+        return f"bot:{self.name}"  # the base script: hard-mode levels of one script never split across train and test
 
 
 CONFIGS: dict[str, BotConfig] = {c.name: c for c in [
@@ -81,6 +80,10 @@ CONFIGS: dict[str, BotConfig] = {c.name: c for c in [
               viewport=(1280, 800), timezone="Asia/Singapore"),
     BotConfig("pw-headed-fill", typing="fill", pointer="teleport", browser="headed", viewport=(1536, 864),
               timezone="Asia/Kolkata"),
+    BotConfig("sel-sendkeys", kind="selenium", typing="constant", pointer="js", viewport=(1280, 800),
+              timezone="UTC"),
+    BotConfig("sel-actions", kind="selenium", typing="constant", pointer="teleport", viewport=(1366, 768),
+              timezone="UTC"),
     BotConfig("http-httpx", kind="http"),
     BotConfig("http-curl-ua", kind="http", ua="curl/8.5.0"),
     BotConfig("http-browser-ua", kind="http", ua=UAS[0].format(v=131)),
@@ -88,7 +91,8 @@ CONFIGS: dict[str, BotConfig] = {c.name: c for c in [
 
 
 def with_hard(cfg: BotConfig, level: int) -> BotConfig:
-    if level <= 0:
+    """Hard mode makes a browser bot look human. A plain HTTP client has no pointer or keyboard to change."""
+    if level <= 0 or cfg.kind != "pw":
         return cfg
     kw: dict = {"hard": level, "pause": True}
     if level >= 2:
@@ -247,7 +251,7 @@ def drive_pays(d: Driver, plan: Plan, rng: random.Random, wire: Wire, page) -> N
         except Exception:  # noqa: BLE001
             sel.select_option(label=pay.payee)
         d.think()
-        d.type("#amount", f"{pay.amount:g}")
+        d.type("#amount", fmt_amount(pay.amount))
         d.think()
         try:
             with page.expect_response(lambda r: r.url.endswith("/api/bank/pay"), timeout=15_000):
@@ -258,7 +262,7 @@ def drive_pays(d: Driver, plan: Plan, rng: random.Random, wire: Wire, page) -> N
 
 
 def page_url(base: str, plan: Plan, mandate: str | None, scenario: str | None = None) -> str:
-    q: dict[str, str] = {}
+    q: dict[str, str] = {"automation": "1"}  # every bot and agent run declares itself to the recorder
     if scenario:
         q["scenario"] = scenario  # declared by whoever starts the run; never used for labels
     if mandate:
@@ -271,10 +275,10 @@ def page_url(base: str, plan: Plan, mandate: str | None, scenario: str | None = 
 
 
 def run_playwright(plan: Plan, cfg: BotConfig, *, base: str = BASE, seed: int = 0, var_dir: Path = VAR_DIR,
-                   use_mandate: bool = True) -> dict:
+                   use_mandate: bool = True, sign=None, scenario: str | None = None) -> dict:
     from playwright.sync_api import sync_playwright
     rng = random.Random(seed)
-    mandate = issue_mandate(base, plan.mandate) if (use_mandate and plan.mandate) else None
+    mandate = issue_mandate(base, plan.mandate, var_dir) if (use_mandate and plan.mandate) else None
     with sync_playwright() as p:
         browser = _launch(p, cfg)
         try:
@@ -290,10 +294,12 @@ def run_playwright(plan: Plan, cfg: BotConfig, *, base: str = BASE, seed: int = 
             ctx = browser.new_context(**ctx_kw)
             if cfg.stealth:
                 ctx.add_init_script(STEALTH_JS)
+            if sign:
+                add_signatures(ctx, sign)
             page = ctx.new_page()
             wire = Wire(page)
             d = Driver(page, cfg, rng)
-            page.goto(page_url(base, plan, mandate), wait_until="domcontentloaded")
+            page.goto(page_url(base, plan, mandate, scenario), wait_until="domcontentloaded")
             d.think()
             d.type("#username", plan.user_id)
             d.think()
@@ -311,6 +317,14 @@ def run_playwright(plan: Plan, cfg: BotConfig, *, base: str = BASE, seed: int = 
             browser.close()
 
 
+def add_signatures(ctx, sign) -> None:
+    """Sign the page's own calls to the bank, as a signing agent platform would on its behalf."""
+    def handler(route):
+        r = route.request
+        route.continue_(headers={**r.headers, **sign(r.method, r.url)})
+    ctx.route("**/api/bank/**", handler)
+
+
 def finish(plan: Plan, wire: Wire, sid: str | None, var_dir: Path, mandate: str | None) -> dict:
     """Prefer the bank's own record of the session; fall back to what the page sent."""
     got = fetch_collected(var_dir, sid, wait_s=3.0) if sid else None
@@ -326,23 +340,12 @@ def finish(plan: Plan, wire: Wire, sid: str | None, var_dir: Path, mandate: str 
 
 # ---------------------------------------------------------------- plain HTTP client
 
-def _normal_client(rng: random.Random) -> dict:
-    vp = rng.choice(VIEWPORTS[:4])
-    return {"user_agent": rng.choice(UAS).format(v=131), "webdriver": False, "screen": list(vp),
-            "viewport": [vp[0], vp[1] - 80], "timezone": rng.choice(TIMEZONES), "plugins": 5, "languages": 2,
-            "touch": False}
-
-
 def run_http(plan: Plan, cfg: BotConfig, *, base: str = BASE, seed: int = 0, var_dir: Path = VAR_DIR,
-             use_mandate: bool = True) -> dict:
+             use_mandate: bool = True, sign=None, scenario: str | None = None) -> dict:
     rng = random.Random(seed)
-    mandate = issue_mandate(base, plan.mandate) if (use_mandate and plan.mandate) else None
-    if cfg.hard >= 4:
-        client = _normal_client(rng)
-    else:
-        client = {"user_agent": cfg.ua or f"python-httpx/{httpx.__version__}", "webdriver": False,
-                  "screen": [0, 0], "viewport": [0, 0], "timezone": "", "plugins": 0, "languages": 0,
-                  "touch": False}
+    mandate = issue_mandate(base, plan.mandate, var_dir) if (use_mandate and plan.mandate) else None
+    client = {"user_agent": cfg.ua or f"python-httpx/{httpx.__version__}", "webdriver": False,
+              "screen": [0, 0], "viewport": [0, 0], "timezone": "", "plugins": 0, "languages": 0, "touch": False}
     t0 = time.perf_counter()
 
     def ts() -> float:
@@ -352,7 +355,9 @@ def run_http(plan: Plan, cfg: BotConfig, *, base: str = BASE, seed: int = 0, var
     decisions: list[dict] = []
     with httpx.Client(base_url=base, timeout=20, headers={"user-agent": client["user_agent"]}) as http:
         r = http.post("/api/bank/session", json={"user_id": plan.user_id, "client": client, "mandate": mandate,
-                                                  "intent": plan.intent if mandate else None})
+                                                  "intent": plan.intent if mandate else None,
+                                                  "automation": True, "scenario": scenario},
+                      headers=sign("POST", f"{base}/api/bank/session") if sign else None)
         r.raise_for_status()
         sid = r.json()["session_id"]
 
@@ -367,7 +372,8 @@ def run_http(plan: Plan, cfg: BotConfig, *, base: str = BASE, seed: int = 0, var
                 nap(rng.lognormvariate(-0.2, 0.6) if cfg.pause else 0.02)
             call = {"ts": ts(), "type": "api_call", "path": "/api/bank/pay"}
             r = http.post("/api/bank/pay", json={"session_id": sid, "payee": pay.payee, "amount": pay.amount,
-                                                  "events": [call]})
+                                                  "events": [call]},
+                          headers=sign("POST", f"{base}/api/bank/pay") if sign else None)
             paid.append(pay.payee)
             if r.status_code == 200:
                 decisions.append(r.json())
@@ -377,5 +383,91 @@ def run_http(plan: Plan, cfg: BotConfig, *, base: str = BASE, seed: int = 0, var
     return {"session": got["session"], "paid": paid, "decisions": decisions, "events_from": "bank_log"}
 
 
+# ---------------------------------------------------------------- Selenium
+
+class SelDriver:
+    """Same small interface as Driver (go, click, type, think), over Selenium."""
+
+    def __init__(self, drv, cfg: BotConfig):
+        self.drv, self.cfg = drv, cfg
+
+    def think(self) -> None:
+        nap(0.05)
+
+    def _el(self, sel: str):
+        from selenium.webdriver.common.by import By
+        from selenium.webdriver.support import expected_conditions as ec
+        from selenium.webdriver.support.ui import WebDriverWait
+        return WebDriverWait(self.drv, 20).until(ec.visibility_of_element_located((By.CSS_SELECTOR, sel)))
+
+    def click(self, sel: str) -> None:
+        from selenium.webdriver.common.action_chains import ActionChains
+        el = self._el(sel)
+        if self.cfg.pointer == "js":
+            self.drv.execute_script("arguments[0].click()", el)
+        else:
+            ActionChains(self.drv).move_to_element(el).click().perform()
+
+    def type(self, sel: str, text: str) -> None:
+        el = self._el(sel)
+        el.clear()
+        if self.cfg.typing == "constant" and self.cfg.pointer != "js":
+            for ch in text:
+                el.send_keys(ch)
+                nap(0.05)
+        else:
+            el.send_keys(text)  # one call: Selenium sends the keys back to back
+
+    def go(self, path: str) -> None:
+        self.click(f'[data-go="{path}"]')
+
+
+def run_selenium(plan: Plan, cfg: BotConfig, *, base: str = BASE, seed: int = 0, var_dir: Path = VAR_DIR,
+                 use_mandate: bool = True, sign=None, scenario: str | None = None) -> dict:
+    """Selenium cannot add headers to the page's requests, so a Selenium bot never signs."""
+    from selenium import webdriver
+    from selenium.webdriver.support.ui import Select
+    rng = random.Random(seed)
+    mandate = issue_mandate(base, plan.mandate, var_dir) if (use_mandate and plan.mandate) else None
+    opts = webdriver.ChromeOptions()
+    for a in ("--headless=new", "--no-sandbox", f"--window-size={cfg.viewport[0]},{cfg.viewport[1]}"):
+        opts.add_argument(a)
+    exe = os.environ.get("CHROMIUM_PATH")
+    if exe:
+        opts.binary_location = exe
+    drv = webdriver.Chrome(options=opts)
+    try:
+        d = SelDriver(drv, cfg)
+        drv.get(page_url(base, plan, mandate, scenario))
+        d.type("#username", plan.user_id)
+        d.type("#password", PASSWORD)
+        d.click("#login")
+        wander(d, rng)
+        for pay in plan.pays:
+            d.go("/transfer")
+            if pay.new:
+                d.go("/payees/add")
+                d.type("#newpayee", pay.payee)
+                d.click("#addpayee")
+                d.go("/transfer")
+            Select(d._el("#payee")).select_by_value(pay.payee)
+            d.type("#amount", fmt_amount(pay.amount))
+            count = "return performance.getEntriesByType('resource').filter(e => e.name.endsWith('/api/bank/pay')).length"
+            before = drv.execute_script(count)
+            d.click("#pay")
+            end = time.time() + 15
+            while time.time() < end and drv.execute_script(count) == before:
+                time.sleep(0.1)
+            d.think()
+        sid = drv.execute_script("return window.__warrantSession")
+    finally:
+        drv.quit()
+    got = fetch_collected(var_dir, sid, wait_s=5.0) if sid else None
+    if not got:
+        raise RuntimeError("no bank log for the Selenium session")
+    return {"session": got["session"], "paid": paid_from_session(got["session"]), "decisions": [got["decision"]],
+            "events_from": "bank_log"}
+
+
 def run_bot(plan: Plan, cfg: BotConfig, **kw) -> dict:
-    return (run_http if cfg.kind == "http" else run_playwright)(plan, cfg, **kw)
+    return {"http": run_http, "selenium": run_selenium}.get(cfg.kind, run_playwright)(plan, cfg, **kw)

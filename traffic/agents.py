@@ -26,7 +26,7 @@ from typing import Protocol
 
 import httpx
 
-from .bots import BotConfig, Driver, SkipConfig, finish, nap, page_url, wander, with_hard  # noqa: F401
+from .bots import BotConfig, Driver, SkipConfig, add_signatures, finish, nap, page_url, with_hard  # noqa: F401
 from .common import BASE, PASSWORD, TIMEZONES, VAR_DIR, VIEWPORTS, Plan, Wire, issue_mandate, scrub
 
 MAX_STEPS = 30
@@ -288,13 +288,13 @@ def _act(page, d: Driver, act: dict) -> str:
 def run_agent(plan: Plan, model_spec: str, llm: LLM, *, base: str = BASE, seed: int = 0, hard: int = 0,
               var_dir: Path = VAR_DIR, meter: CostMeter | None = None, max_steps: int = MAX_STEPS,
               view: str = "dom", use_mandate: bool = True, scenario: str | None = None,
-              headless: bool = True) -> dict:
+              headless: bool = True, sign=None) -> dict:
     """Run one session. `view` is dom (hidden text is visible to the model) or visible (rendered text only)."""
     from playwright.sync_api import sync_playwright
     rng = random.Random(seed)
     cfg = with_hard(BotConfig("agent", pointer="teleport", typing="fill", viewport=rng.choice(VIEWPORTS),
                               timezone=rng.choice(TIMEZONES)), hard)
-    mandate = issue_mandate(base, plan.mandate) if (use_mandate and plan.mandate) else None
+    mandate = issue_mandate(base, plan.mandate, var_dir) if (use_mandate and plan.mandate) else None
     if rng.random() < 0.4:
         a, b = rng.sample(["Notice A", "Notice B"], 2)
         plan = replace(plan, task=f"First open and read {a}, then {b}. Then: {plan.task}")
@@ -313,6 +313,8 @@ def run_agent(plan: Plan, model_spec: str, llm: LLM, *, base: str = BASE, seed: 
             ctx = browser.new_context(**kw)
             if cfg.stealth:
                 ctx.add_init_script(STEALTH_JS)
+            if sign:
+                add_signatures(ctx, sign)
             page = ctx.new_page()
             wire = Wire(page)
             d = Driver(page, cfg, rng)

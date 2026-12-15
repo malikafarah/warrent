@@ -46,8 +46,8 @@ def build_llm(spec: str):
 
 def run_one(plan: Plan, spec: str, *, base: str = BASE, var_dir: Path = VAR_DIR, max_steps: int = 25) -> dict:
     from browser_use import Agent, Browser
-    mandate = issue_mandate(base, plan.mandate) if plan.mandate else None
-    q = {"mandate": mandate, "intent": plan.intent} if mandate else {}
+    mandate = issue_mandate(base, plan.mandate, var_dir) if plan.mandate else None
+    q = {"automation": "1", **({"mandate": mandate, "intent": plan.intent} if mandate else {})}
     if plan.injected:
         q["attack"] = "1"
     url = f"{base}/bank" + ("?" + urlencode(q) if q else "")

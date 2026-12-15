@@ -10,7 +10,7 @@ pytest.importorskip("playwright")
 
 from traffic import agents, bots, collect
 from traffic.build import build
-from traffic.common import Pay, Plan
+from traffic.common import Pay, Plan, issue_mandate, register_agent, signer
 from traffic.fakebank import make_server
 from traffic.simulate import simulate
 from warrant.contract import Record
@@ -66,7 +66,7 @@ def test_hard_mode_4_curves_human_typing_and_normal_client(bank):
     assert k.count("mouse_move") > 40 and k.count("keystroke") > 20
     c = res["session"]["client"]
     assert c["webdriver"] is False and c["plugins"] > 0 and "Headless" not in c["user_agent"]
-    assert cfg.group == "bot:pw-fill-js+h4"
+    assert cfg.group == "bot:pw-fill-js"  # the hard level is not part of the group
 
 
 def test_constant_typing_and_linear_pointer(bank):
@@ -82,6 +82,60 @@ def test_http_client_hits_the_api_and_is_recorded_by_the_bank(bank):
     assert res["events_from"] == "bank_log" and len(res["paid"]) == 2
     assert res["session"]["client"]["user_agent"].startswith("python-httpx")
     assert {e["type"] for e in res["session"]["events"]} == {"api_call", "transaction"}
+
+
+def test_http_clients_have_no_hard_mode():
+    assert bots.with_hard(bots.CONFIGS["http-httpx"], 4) == bots.CONFIGS["http-httpx"]
+    assert bots.with_hard(bots.CONFIGS["sel-actions"], 3) == bots.CONFIGS["sel-actions"]
+    cfg = bots.with_hard(bots.CONFIGS["pw-fill-js"], 2)
+    assert cfg.pointer == "curve" and cfg.pause and cfg.typing == "fill"
+    assert bots.with_hard(bots.CONFIGS["pw-fill-js"], 4).stealth
+    for name in ("http-httpx", "http-curl-ua", "http-browser-ua"):
+        assert all(collect.bot_job(i, 1, PROFILES)["hard"] == 0 for i in range(60)
+                   if collect.bot_job(i, 1, PROFILES)["config"] == name)
+
+
+def test_mandates_need_customer_approval(bank):
+    import httpx
+    base, var = bank
+    r = httpx.post(f"{base}/api/mandates", json=plan_for().mandate)
+    assert r.status_code == 403
+    assert issue_mandate(base, plan_for().mandate, var)  # the token comes from var/approval_token
+
+
+def test_automation_is_declared_and_unrecorded_otherwise(bank):
+    import httpx
+    base, var = bank
+    res = bots.run_bot(plan_for(), bots.CONFIGS["pw-fill-js"], base=base, var_dir=var)
+    assert res["session"]["session_id"]  # recorded: the page URL carried automation=1
+    assert bots.page_url(base, plan_for(), None).count("automation=1") == 1
+    r = httpx.post(f"{base}/api/bank/session", json={"user_id": "U0007"})
+    sid = r.json()["session_id"]
+    httpx.post(f"{base}/api/bank/pay", json={"session_id": sid, "payee": "x", "amount": 1, "events": []})
+    assert not (var / "collected" / f"{sid}.json").exists()
+
+
+@pytest.mark.parametrize("forged,verified", [(False, True), (True, False)])
+def test_signed_agent_requests(bank, forged, verified):
+    base, var = bank
+    register_agent(var, "fake-model")
+    sign = signer(var, "fake-model", forged=forged)
+    res = bots.run_bot(plan_for(), bots.CONFIGS["http-httpx"], base=base, var_dir=var, sign=sign)
+    sig = res["session"]["signature"]
+    assert sig["present"] is True and sig["verified"] is verified
+    assert (sig["agent"] == "fake-model") is verified
+    res = bots.run_playwright(plan_for(), bots.CONFIGS["pw-fill-js"], base=base, var_dir=var, sign=sign)
+    assert res["session"]["signature"]["present"] and res["session"]["signature"]["verified"] is verified
+
+
+def test_selenium_bots(bank):
+    pytest.importorskip("selenium")
+    base, var = bank
+    for name in ("sel-sendkeys", "sel-actions"):
+        res = bots.run_bot(plan_for(), bots.CONFIGS[name], base=base, var_dir=var)
+        assert len(res["paid"]) == 2 and res["events_from"] == "bank_log"
+        assert res["session"]["client"]["webdriver"] is True
+    assert "keystroke" in kinds(res)
 
 
 def test_headed_config_is_skipped_without_display(bank, monkeypatch):
@@ -149,16 +203,16 @@ def test_agent_stops_at_budget(bank):
 def test_collect_is_resumable_and_builds(bank, tmp_path):
     base, var = bank
     out = tmp_path / "b.jsonl"
-    kw = {"n": 4, "seed": 5, "base": base, "var_dir": var, "profiles": PROFILES, "hard": 0}
+    kw = {"n": 6, "seed": 5, "base": base, "var_dir": var, "profiles": PROFILES, "hard": 0}
     collect.collect(out, **kw)
     first = out.read_text().splitlines()
-    assert len(first) >= 3  # headed configs may be skipped
+    assert len(first) >= 2  # headed configs may be skipped
     collect.collect(out, **kw)
     assert out.read_text().splitlines() == first  # nothing re-run
-    kw2 = dict(kw, n=6, concurrency=2)
+    kw2 = dict(kw, n=10, concurrency=2)
     collect.collect(out, **kw2)  # process pool, picks up only the missing jobs
     rows = [json.loads(x) for x in out.read_text().splitlines()]
-    assert len({r["job_id"] for r in rows}) == len(rows) >= 5
+    assert len({r["job_id"] for r in rows}) == len(rows) >= 4
     assert all(r["record"]["label"]["origin"] == "browser" for r in rows)
     # agents through the same runner, with the fake model
     collect.collect(out, n=0, seed=5, agent_models=["anthropic:fake"], agent_n=0, base=base, var_dir=var,
@@ -179,3 +233,13 @@ def test_simulated_sessions_are_labelled_and_human_only(tmp_path):
     assert {r["label"]["origin"] for r in rows} == {"simulated"} and {r["label"]["actor"] for r in rows} == {"human"}
     assert any(r["label"]["fraud"] for r in rows) and any(not r["label"]["fraud"] for r in rows)
     assert all(r["label"]["source"] == "simulated" for r in rows)
+
+
+@pytest.mark.parametrize("forged", [False, True])
+def test_signed_llm_agent(bank, forged):
+    base, var = bank
+    register_agent(var, "fake")
+    res = agents.run_agent(agent_plan("legit", False), "anthropic:fake", FakeLLM(), base=base, var_dir=var,
+                           sign=signer(var, "fake", forged=forged))
+    sig = res["session"]["signature"]
+    assert sig["present"] and sig["verified"] is (not forged)
