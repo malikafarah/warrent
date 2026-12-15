@@ -1,19 +1,21 @@
 {
-  "total": 1292,
+  "total": 1352,
   "by_origin": {
+    "volunteer": 60,
     "browser": 1142,
     "simulated": 150
   },
   "by_actor": {
+    "human": 210,
     "scripted_bot": 1000,
-    "llm_agent": 142,
-    "human": 150
+    "llm_agent": 142
   },
   "by_fraud": {
-    "legit": 771,
+    "legit": 831,
     "fraud": 521
   },
   "by_origin_actor_fraud": {
+    "volunteer/human/legit": 60,
     "browser/scripted_bot/legit": 536,
     "browser/scripted_bot/fraud": 464,
     "browser/llm_agent/legit": 104,
@@ -22,7 +24,7 @@
     "simulated/human/fraud": 19
   },
   "by_attack": {
-    "none": 717,
+    "none": 777,
     "slow_drain": 238,
     "money_mule": 138,
     "card_testing": 134,
@@ -30,18 +32,18 @@
     "app_scam": 33
   },
   "by_hard_mode": {
-    "0": 1005,
+    "0": 1065,
     "2": 52,
     "1": 49,
     "4": 126,
     "3": 60
   },
   "heldout": 264,
-  "groups": 169,
+  "groups": 171,
   "rejected": {},
   "stripped": {},
-  "real_total": 1142,
-  "real_human": 0,
+  "real_total": 1202,
+  "real_human": 60,
   "meets_total_on_real_data": true,
-  "meets_human_on_real_data": false
+  "meets_human_on_real_data": true
 }
