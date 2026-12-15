@@ -26,7 +26,7 @@ done
 
 cat <<MSG
 Done. Not started. Next, by hand:
-  1. Edit /etc/warrant/warrant-*.env (set a step-up code).
+  1. Edit /etc/warrant/warrant-*.env.
   2. Copy models/ and the training keys to the server (see deploy/README.md), then run: $APP/deploy/deploy.sh
   3. Review the units, then: systemctl enable --now warrant-demo   (and warrant-volunteer, when approved)
 MSG

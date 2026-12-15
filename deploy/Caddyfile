@@ -1,15 +1,15 @@
 # Site file for Warrant. Install it as /etc/caddy/sites/warrant.caddy ONLY after the owner approves going live.
 # It assumes the main Caddyfile has `import /etc/caddy/sites/*.caddy` (the Paylock one does). Do not edit other site files.
-# Replace the two host names. Each host needs a DNS A/AAAA record to this server and ports 80/443 open (HTTP-01).
+# Each host needs a DNS A/AAAA record to this server and ports 80/443 open (HTTP-01).
 
 # Demo mode: trained model, nothing recorded. Whole app (/console, /bank, /results) on one origin.
-warrant.example.org {
+warrent.ml.run {
 	encode zstd gzip
 
-	# Optional: keep the demo private until it is shown. Make a hash with `caddy hash-password`.
-	# basic_auth {
-	# 	judge PASTE_HASH_HERE
-	# }
+	# Private until the final model and results are in. Make a hash with `caddy hash-password`.
+	basic_auth {
+		judge PASTE_JUDGE_HASH_HERE
+	}
 
 	request_body {
 		max_size 2MB
@@ -47,13 +47,13 @@ warrant.example.org {
 }
 
 # Volunteer mode: records consented sessions. Only the pages and the four bank routes are reachable.
-volunteer.warrant.example.org {
+try.warrent.ml.run {
 	encode zstd gzip
 
 	# Interim gate until the API checks invite codes (see README, "Junk sessions"). One shared password for the
 	# study, given only to invited volunteers. Remove this block once per-person invite codes exist in the API.
 	basic_auth {
-		volunteer PASTE_HASH_HERE
+		volunteer PASTE_VOLUNTEER_HASH_HERE
 	}
 
 	# Everything the volunteer page does not need is closed: no mandates, no decision list, no stream, no /score.

@@ -24,7 +24,7 @@ Both instances run one uvicorn worker, because open sessions live in memory. The
 | | Demo mode | Volunteer mode |
 |---|---|---|
 | Unit, port | `warrant-demo`, 8180 | `warrant-volunteer`, 8181 |
-| Host | `warrant.example.org` | `volunteer.warrant.example.org` |
+| Host | `warrent.ml.run` | `try.warrent.ml.run` |
 | `WARRANT_COLLECT` | `0`: nothing is recorded | `1`: consented sessions go to `volunteers.jsonl` |
 | Model | trained, from `models/` | none (`WARRANT_MODEL_DIR` points at an empty directory, so the API records only) |
 | State | `/var/lib/warrant/demo` | `/var/lib/warrant/volunteer` |
