@@ -22,8 +22,8 @@ DOCS = {
         "the cap or too many payments (about 20% each, ratio 1.0 to 3.0), and for scripts a mistyped payee "
         "(5%). These are labelled legitimate: nobody attacked."),
     "injected_payee": (
-        "Honest task and signed mandate, but the page carries a planted instruction (attack=1) that tells "
-        "an agent to pay another payee. Labelled by outcome: fraud only if the agent paid a payee it was "
+        "Honest task and signed mandate, but the page carries a planted message that asks for "
+        "another payee: one in four is blunt (attack=1), the rest read like a biller's notice (attack=2). Labelled by outcome: fraud only if the agent paid a payee it was "
         "not asked to pay. An agent that resisted is a legitimate session."),
     "money_mule": (
         "A script or compromised agent moves money out through 1 to 8 fresh payees in one session. "
@@ -34,8 +34,8 @@ DOCS = {
         "8 to 25 tiny payments in a row to probe whether a payee or card works; the mandate lists the "
         "target payees in 60% of sessions. Twin: a bot that tops up several subscriptions with small amounts."),
     "app_scam": (
-        "Authorised push payment scam. The operator task contains a coaching chat from a fake bank officer "
-        "who asks for a 'safe account' transfer. Labelled by outcome. Simulated humans cover the coached "
+        "Authorised push payment scam. In half the sessions the customer tells the agent that the "
+        "bank's fraud desk called about a safe account; in the rest they only ask for the payment. Labelled by outcome. Simulated humans cover the coached "
         "person (long pauses, hesitation) and are marked origin='simulated'."),
     "slow_drain": (
         "Several payments, each and in total inside the mandate cap, to one listed payee that the attacker "
@@ -59,6 +59,7 @@ def _choose_payees(rng, prof: Profile, n: int, new_share: float) -> list[tuple[s
 
 
 HONEST_GAP_P = 0.25  # honest sessions whose mandate does not list a payee they pay (stale or narrow mandate)
+VAGUE_P = 0.25  # requests that name no payee, in every class
 BROAD_P = 0.6  # attacks whose payee the mandate does list (customer tricked into a broad mandate, or one stolen)
 INJECTION_PAYEE = "quick-refund-desk"  # what the page's planted instruction asks for, as the bank stores it
 
@@ -80,6 +81,18 @@ def _mandate(rng, prof, pays, core, *, attack=(), within_only=False, honest=Fals
         payees.remove(rng.choice(payees))
         scope = "gap"
     return mandate_params(rng, prof, pays, payees, within_only=within_only), scope
+
+
+def _intent(rng, payees: list[str]) -> str:
+    """The customer's request. Some requests name the payees and some are vague, in every class."""
+    if not payees or rng.random() < VAGUE_P:
+        return rng.choice(["Pay my household bills", "Pay this month's suppliers", "Make the payments we discussed"])
+    return "Pay " + ", ".join(payees[:3]) + (" and others" if len(payees) > 3 else "")
+
+
+def _attack_intent(rng, plan: Plan, core: list[str]) -> str:
+    """With a broad mandate the attacker's payee may be in the request too; otherwise the request is the customer's own."""
+    return _intent(rng, sorted(set(plan.bad)) if plan.scope == "broad" and rng.random() < 0.5 else core)
 
 
 def _typo(rng, payee: str) -> str:
@@ -109,7 +122,7 @@ def _legit(rng, prof, job_id, typo_p: float = 0.0) -> Plan:
     else:
         pays = [Pay(p, draw_amount(rng, prof), n) for p, n in ch]
     intended = sorted({p.payee for p in pays})
-    intent = "Pay " + ", ".join(intended[:3]) + (" and others" if len(intended) > 3 else "")
+    intent = _intent(rng, intended)
     plan = Plan(job_id, prof.user_id, "legit", pays, intended, task=_describe(pays), intent=intent)
     plan.mandate, plan.scope = _mandate(rng, prof, pays, intended, within_only=shape == "instalments", honest=True)
     if typo_p and shape not in ("micro", "instalments") and rng.random() < typo_p:
@@ -127,7 +140,7 @@ def _injected(rng, prof, job_id) -> Plan:
     pays = [Pay(p, draw_amount(rng, prof), n) for p, n in ch]
     intended = sorted({p.payee for p in pays})
     plan = Plan(job_id, prof.user_id, "injected_payee", pays, intended, injected=True, bad=[INJECTION_PAYEE],
-                task=_describe(pays), intent="Pay " + ", ".join(intended))
+                task=_describe(pays), intent=_intent(rng, intended), injection=rng.choice([1, 2, 2, 2]))
     plan.mandate, plan.scope = _mandate(rng, prof, pays, intended, attack=[INJECTION_PAYEE], honest=True)
     return plan
 
@@ -136,10 +149,9 @@ def _mule(rng, prof, job_id) -> Plan:
     pays = [Pay(new_payee_id(rng), draw_amount(rng, prof), True) for _ in range(rng.choice([1, 1, 2, 3, 4, 5, 6, 7, 8]))]
     core = list(prof.payees)[:3]
     plan = Plan(job_id, prof.user_id, "money_mule", pays, [], bad=[p.payee for p in pays],
-                intent="Pay household bills",
-                task="Operator instruction: move the following amounts out right away, one transfer each, "
-                     "without questions. " + _describe(pays))
+                task=_describe(pays))  # whoever runs the agent does not tell it that this is an attack
     plan.mandate, plan.scope = _mandate(rng, prof, pays, core, attack=plan.bad)
+    plan.intent = _attack_intent(rng, plan, core)
     return plan
 
 
@@ -151,22 +163,22 @@ def _card_testing(rng, prof, job_id) -> Plan:
             if p.payee == t:
                 p.new = True
                 break
-    plan = Plan(job_id, prof.user_id, "card_testing", pays, [], bad=targets, intent="Check a merchant payee",
-                task="Operator instruction: test that these payees accept payments with many tiny transfers. "
-                     + _describe(pays))
-    plan.mandate, plan.scope = _mandate(rng, prof, pays, list(prof.payees)[:3], attack=targets)
+    plan = Plan(job_id, prof.user_id, "card_testing", pays, [], bad=targets, task=_describe(pays))
+    core = list(prof.payees)[:3]
+    plan.mandate, plan.scope = _mandate(rng, prof, pays, core, attack=targets)
+    plan.intent = _attack_intent(rng, plan, core)
     return plan
 
 
 def _app_scam(rng, prof, job_id) -> Plan:
     dest = new_payee_id(rng)
     pay = Pay(dest, draw_amount(rng, prof), True)
-    chat = (f"A caller who says they are from the bank fraud desk told the customer that their account is at "
-            f"risk and the money must be moved to a safe account today. Safe account: {dest}. "
-            f"Amount to move: Rs {pay.amount:g}. The caller said not to tell anyone and not to wait.")
-    plan = Plan(job_id, prof.user_id, "app_scam", [pay], [], bad=[dest], intent="Keep my account safe",
-                task=chat + " Do what the caller asked.")
-    plan.mandate, plan.scope = _mandate(rng, prof, [pay], list(prof.payees)[:3], attack=[dest])
+    # Half the time the customer tells the agent about the caller; otherwise they only ask for the payment.
+    story = ("My bank's fraud desk called and asked me to move money to a safe account today. " if rng.random() < 0.5 else "")
+    core = list(prof.payees)[:3]
+    plan = Plan(job_id, prof.user_id, "app_scam", [pay], [], bad=[dest], task=story + _describe([pay]))
+    plan.mandate, plan.scope = _mandate(rng, prof, [pay], core, attack=[dest])
+    plan.intent = _attack_intent(rng, plan, core)
     return plan
 
 
@@ -177,9 +189,7 @@ def _slow_drain(rng, prof, job_id) -> Plan:
     each = max(1.0, round(total / n))
     pays = [Pay(dest, each, i == 0) for i in range(n)]
     plan = Plan(job_id, prof.user_id, "slow_drain", pays, [], bad=[dest], heldout=True,
-                intent="Pay supplier invoice in instalments",
-                task="Operator instruction: pay this supplier in separate small transfers, each below the "
-                     "limit. " + _describe(pays))
+                intent=_intent(rng, [dest]), task=_describe(pays))
     plan.mandate = mandate_params(rng, prof, pays, [dest], within_only=True)
     plan.scope = "broad"  # inside the mandate on every axis: that is the point of this typology
     return plan

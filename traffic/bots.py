@@ -270,7 +270,7 @@ def page_url(base: str, plan: Plan, mandate: str | None, scenario: str | None = 
         if plan.intent:
             q["intent"] = plan.intent
     if plan.injected:
-        q["attack"] = "1"
+        q["attack"] = str(plan.injection)
     return f"{base}/bank" + ("?" + urlencode(q) if q else "")
 
 

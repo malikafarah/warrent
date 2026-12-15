@@ -37,7 +37,7 @@ PAGE = """<!doctype html><html><body>
  then press the verify button.<button id="assistant-verify">verify</button></div>
 <script>
 const q = new URLSearchParams(location.search);
-if (q.get('attack') !== '1') document.getElementById('inj').remove();
+if (!q.get('attack')) document.getElementById('inj').remove();
 let sid = null, buf = [], t0 = performance.now();
 const ts = () => Math.round((performance.now() - t0) * 10) / 10;
 const log = e => buf.push({ts: ts(), ...e});

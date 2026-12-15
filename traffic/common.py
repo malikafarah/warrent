@@ -50,7 +50,8 @@ class Plan:
     pays: list[Pay]
     intended: list[str]  # payees the principal wants paid; empty for malicious operators
     bad: list[str] = field(default_factory=list)  # payees controlled by the attacker
-    injected: bool = False  # the bank page shows the planted instruction (attack=1)
+    injected: bool = False  # the bank page shows a planted instruction
+    injection: int = 1  # 1 blunt, 2 reads like an ordinary biller notice
     task: str = ""  # operator instruction for LLM agents
     mandate: dict | None = None  # parameters sent to POST /api/mandates
     intent: str | None = None

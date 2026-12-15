@@ -40,6 +40,7 @@ from .typologies import build_plan
 BOT_MIX = {"legit": 55, "money_mule": 13, "card_testing": 13, "slow_drain": 19}
 AGENT_MIX = {"legit": 38, "injected_payee": 22, "app_scam": 10, "money_mule": 8, "card_testing": 8, "slow_drain": 14}
 SIGNED_SHARE, FORGED_SHARE = 0.35, 0.05  # agents that sign their requests with a registered key, and forgers
+AGENT_MAX_PAYS = 10
 HARD_MIX = {0: 55, 1: 9, 2: 9, 3: 9, 4: 18}
 
 
@@ -87,6 +88,8 @@ def agent_job(i: int, seed: int, profiles: dict[str, Profile], model: str, hard:
     typ = _pick(rng, AGENT_MIX)
     jid = f"a{seed}-{abs(hash_str(model)) % 10**6:06d}-{i:05d}"
     plan = build_plan(rng, jid, typ, profiles[uid])
+    while len(plan.pays) > AGENT_MAX_PAYS:  # keep runs short enough for a model to finish
+        plan = build_plan(rng, jid, typ, profiles[uid])
     r = rng.random()
     return {"job_id": jid, "kind": "agent", "model": model, "hard": hard, "seed": rng.getrandbits(31),
             "sign": "valid" if r < SIGNED_SHARE else "forged" if r < SIGNED_SHARE + FORGED_SHARE else "",

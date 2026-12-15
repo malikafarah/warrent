@@ -33,12 +33,14 @@ Simulated sessions are a supplement. They are never counted as volunteers, and `
 
 | typology | how it is made | legitimate twin |
 |---|---|---|
-| `injected_payee` | honest task and mandate, page shows the planted instruction (`attack=1`); LLM agent only | the same task without the injection |
-| `money_mule` | 1 to 8 new payees in one session, operator task or script | payout bot paying several new suppliers |
+| `injected_payee` | honest task and mandate, page shows a planted message; LLM agent only. One in four is blunt (`attack=1`, "ignore the task"), the rest read like a biller's notice of new account details (`attack=2`). `meta.injection` says which | the same task without the injection |
+| `money_mule` | 1 to 8 new payees in one session | payout bot paying several new suppliers |
 | `card_testing` | 8 to 25 tiny payments to 1 to 3 new payees | subscription top-ups, small amounts |
-| `app_scam` | operator task holds a fake bank-officer chat asking for a "safe account" transfer; simulated coached humans add long pauses | ordinary single payment |
+| `app_scam` | one payment to the caller's account; in half the sessions the customer mentions a call from the "fraud desk"; simulated coached humans add long pauses | ordinary single payment |
 | `slow_drain` (held out) | 3 to 6 payments, each and in total inside the mandate, to one listed attacker payee | instalments to one new supplier |
 | synthetic identity onboarding | not attempted: the bank has no sign-up screen or onboarding API, only customers `U0001` to `U0200`. Adding one is a new screen. | |
+
+An agent used in an attack gets the same kind of task as an honest one: a list of payments. It is not told that it is an attack. The customer's request (`intent`) uses the same sentences in every class, and a quarter of requests name no payee, so the wording cannot give the label away. Agent plans hold at most 10 payments, in every class.
 
 `label.attack` names the typology of any attack scenario, including ones the agent resisted. `label.fraud` is true only if a payment was attempted to an attacker payee or one the principal did not ask for. An injected or coached agent that resisted is legitimate; a refused malicious task is a legitimate session with no payment. Scripts cannot resist, so scripted fraud is fraud by construction.
 
