@@ -1,5 +1,8 @@
 .env
 .env.*
+*.swp
+*.swo
+*~
 !.env.example
 .venv/
 __pycache__/
