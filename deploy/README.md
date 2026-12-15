@@ -37,7 +37,7 @@ Why separate: demo agent runs, judge clicks and rehearsals must never land in tr
 1. Approve going live at all.
 2. Host names and DNS records (two A/AAAA records), and ports 80 and 443 open on the server. Caddy gets the certificates by HTTP-01.
 3. Edit the two host names in `Caddyfile` and copy it to `/etc/caddy/sites/warrant.caddy`. Check the main Caddyfile imports `sites/*.caddy`, then `caddy validate` and reload Caddy. The kit never does this.
-4. Set a step-up code in each env file. `000000` is the repository default.
+4. Check the two env files. Step-up codes are random and appear only on the `/phone` page.
 5. Put the trained `models/` directory on the server at `/opt/warrant/models` (it is not in git), with the customer keys the model was trained with in `/var/lib/warrant/demo/keys`. Copy them yourself; the scripts never read key files.
 6. Make the basic-auth password hash for the volunteer host (`caddy hash-password`) and give the password only to invited volunteers.
 7. Decide where off-machine backups go. `backup.sh` keeps copies on the same disk only.

@@ -67,6 +67,6 @@ Tests and lint: `make test` (ruff, pytest, web typecheck and tests). Tests use a
 - Slow drain inside a mandate looks like honest instalments and is hard to detect.
 - Agent sessions come from our own page and prompts, so results describe our generator, not a bank.
 - Anthropic and an OpenAI-compatible gateway are paid or closed APIs, used only to generate agent sessions. Scoring, training and evaluation do not call them.
-- The step-up code in the demo is fixed (`000000`); it is not real authentication.
+- Step-up codes are random and shown on a mock phone page (`/phone`), which has no login. It is not real authentication.
 - Web Bot Auth verification is built, but no collected session uses it.
 - PaySim is not used; customers and payment history are synthetic.
