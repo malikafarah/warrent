@@ -1,6 +1,6 @@
 import type { VolunteerInfo } from './types';
 
-export const TOTAL_SESSIONS = 9;
+export const TOTAL_SESSIONS = 25;
 const KEY = 'warrant.volunteer';
 
 export interface VolunteerState extends VolunteerInfo { sessions: string[] }

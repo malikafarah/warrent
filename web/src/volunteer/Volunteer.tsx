@@ -80,7 +80,7 @@ function Consent({ onDone }: { onDone: (s: VolunteerState) => void }) {
 function Tasks({ v, onWithdraw }: { v: VolunteerState; onWithdraw: () => void }) {
   const done = v.sessions.length;
   const finished = done >= TOTAL_SESSIONS;
-  const task = TASKS[Math.min(done, TASKS.length - 1)]!;
+  const task = TASKS[done % TASKS.length]!;
   const customer = customerFor(v.pid, done);
   const href = `/bank?volunteer=${encodeURIComponent(v.pid)}`;
   return (
