@@ -212,3 +212,13 @@ def test_client_cannot_send_payment_events(cl):
     fake = {"ts": 1, "type": "transaction", "payee": "x", "amount": 1}
     assert c.post("/api/bank/events", json={"session_id": sid, "events": [fake]}).status_code == 422
     assert pay(c, sid, 5, events=[fake]).status_code == 422
+
+
+def test_first_collection_runs_without_a_model_and_shows_no_decision(tmp_path):
+    c, _ = make_client(tmp_path, fake=False, collect=True)
+    with c:
+        sid = start(c)
+        r = pay(c, sid, 5).json()
+        assert r["reasons"][0]["code"] == "REC"
+        assert (tmp_path / "var" / "collected" / f"{sid}.json").is_file()
+        assert c.get("/api/decisions").json()["items"] == []

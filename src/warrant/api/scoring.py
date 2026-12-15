@@ -3,10 +3,22 @@ from typing import Any
 
 import jwt
 
-from warrant.contract import Decision, Session
+from warrant.contract import Decision, MandateResult, Reason, Session
 
 from .db import exclude_session
 from .sessions import State
+
+
+class Recorder:
+    """Stands in for the scorer while the first dataset is collected. Every payment goes through unscored."""
+    recording = True
+
+    def score(self, session: Session, now_s: float | None = None, *, ablate=()) -> Decision:
+        total = sum(p.amount or 0 for p in session.payments())
+        return Decision(session_id=session.session_id, actor="human", class_probs={}, unknown_automation=False,
+                        trust=0, fraud_p=0, action="allow", amount=total, mandate=MandateResult(),
+                        reasons=[Reason(code="REC", text="Recording only: no model is loaded, so this was not scored")],
+                        would_pass=[], components={}, latency_ms=0)
 
 
 def run(scorer: Any, session: Session, now: float) -> Decision:

@@ -11,6 +11,7 @@ from .broker import Broker
 from .collect import Collector
 from .config import Settings
 from .db import Database, SqliteLedger
+from .scoring import Recorder
 from .sessions import SessionStore
 
 
@@ -72,6 +73,14 @@ def get_ctx(request: Request) -> Ctx:
 
 def get_scorer(ctx: Annotated[Ctx, Depends(get_ctx)]) -> Any:
     return ctx.scorer()
+
+
+def get_bank_scorer(ctx: Annotated[Ctx, Depends(get_ctx)], request: Request) -> Any:
+    """The scorer, or a recorder when collecting data before any model exists."""
+    if ctx.settings.collect and not (ctx.settings.model_dir / "meta.json").is_file():
+        return Recorder()
+    override = request.app.dependency_overrides.get(get_scorer)
+    return override() if override else ctx.scorer()
 
 
 def get_profiles(ctx: Annotated[Ctx, Depends(get_ctx)]) -> dict[str, Profile]:

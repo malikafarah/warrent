@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from warrant.contract import ID, Client, Decision, Event, Profile, Session
 
 from .. import scoring, sigs
-from ..deps import Ctx, get_ctx, get_profiles, get_scorer
+from ..deps import Ctx, get_bank_scorer, get_ctx, get_profiles
 from ..sessions import SessionFull, State
 
 router = APIRouter(prefix="/bank", tags=["bank"])
@@ -100,7 +100,7 @@ def events(body: EventsIn, ctx: Annotated[Ctx, Depends(get_ctx)]):
 
 @router.post("/pay", response_model=Decision, response_model_by_alias=True)
 def pay(body: PayIn, request: Request, ctx: Annotated[Ctx, Depends(get_ctx)],
-        scorer: Annotated[Any, Depends(get_scorer)], profiles: Annotated[dict[str, Profile], Depends(get_profiles)]):
+        scorer: Annotated[Any, Depends(get_bank_scorer)], profiles: Annotated[dict[str, Profile], Depends(get_profiles)]):
     """Scores the whole session so far. Only `allow` moves money and uses the mandate."""
     no_payments(body.events)
     st = ctx.sessions.get(body.session_id)
@@ -120,14 +120,17 @@ def pay(body: PayIn, request: Request, ctx: Annotated[Ctx, Depends(get_ctx)],
         if decision.action == "allow":
             scoring.record_use(ctx.ledger, st, session, decision, now)
         out = scoring.row(decision, st.user_id, st.user_agent, st.scenario)
-        ctx.db.save_decision(out)
+        scored = not getattr(scorer, "recording", False)
+        if scored:
+            ctx.db.save_decision(out)
     ctx.collector.save(session, st.volunteer, out)
-    ctx.broker.publish(out)
+    if scored:
+        ctx.broker.publish(out)
     return decision
 
 
 @router.post("/step-up")
-def step_up(body: StepUpIn, ctx: Annotated[Ctx, Depends(get_ctx)], scorer: Annotated[Any, Depends(get_scorer)]):
+def step_up(body: StepUpIn, ctx: Annotated[Ctx, Depends(get_ctx)], scorer: Annotated[Any, Depends(get_bank_scorer)]):
     """Pays after a correct code, if a fresh check still allows or steps up (never after a breach)."""
     st = ctx.sessions.get(body.session_id)
     if st is None:
