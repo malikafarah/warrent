@@ -63,6 +63,12 @@ try.warrent.ml.run {
 		respond 404
 	}
 
+	# Only the volunteer page, its bank and its phone are for volunteers.
+	@elsewhere path / /console* /results*
+	handle @elsewhere {
+		redir /volunteer 302
+	}
+
 	# Bank routes: events arrive in batches of up to 5000, so the limit is larger than elsewhere.
 	handle /api/bank/* {
 		request_body {
