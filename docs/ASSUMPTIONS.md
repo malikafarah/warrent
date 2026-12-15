@@ -62,3 +62,4 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 - That slow drain inside a mandate can be told apart from honest instalments. We report the held-out result and expect it to be weak.
 - Results on simulated data say how well the model separates our generator's classes, not how well it works in a bank.
 - A bank would see different devices, traffic mix and fraud rates. The fraud rate in the test set is set by our generator.
+- Round 1 defined trust as 100(1 - p) only. We cap it when a hard rule applies (20 for a broken mandate, 40 for a required hold, 70 for a required step-up), because a session that breaks its mandate is not safe to let through even when the model sees little fraud. The caps are our choice, not learned. Fraud ROC-AUC uses the uncapped probability.

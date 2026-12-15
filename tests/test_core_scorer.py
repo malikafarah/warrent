@@ -43,6 +43,7 @@ def test_every_decision_has_reasons_and_would_pass_when_not_allowed(env):
         if d.action != "allow":
             assert d.would_pass
         if d.mandate.status in ("breach", "invalid"):
+            assert d.trust <= 20
             assert d.action in ("hold", "block"), name
     assert len(seen) >= 2
 

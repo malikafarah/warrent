@@ -20,6 +20,8 @@ from .mandate import KeyStore, Ledger, check
 from .policy import decide, max_amount, thresholds
 
 SHAP_MIN = 0.25
+# Trust is 100(1 - p), capped when a hard rule applies, so a broken mandate never looks trustworthy.
+TRUST_CAP = {"breach": 20, "hold": 40, "step_up": 70}
 KNOWN_CONF = 0.7
 SHAP_MAX_REASONS = 4
 Ctx = dict[str, float]
@@ -200,6 +202,7 @@ class Scorer:
             for f in floors:
                 if ACTIONS.index(action) < ACTIONS.index(f):
                     action = f
+        caps = [TRUST_CAP[f] for f in floors] + ([TRUST_CAP["breach"]] if breach else [])
         policy_action = decide(p, total)
         th = thresholds(total)
         if policy_action != "allow":
@@ -216,7 +219,7 @@ class Scorer:
         return Decision(
             session_id=session.session_id, actor=actor,
             class_probs={c: round(float(v), 4) for c, v in zip(self.classes, probs)},
-            unknown_automation=unknown, trust=max(0, min(100, round(100 * (1 - p)))), fraud_p=round(p, 5),
+            unknown_automation=unknown, trust=max(0, min([100, round(100 * (1 - p)), *caps])), fraud_p=round(p, 5),
             action=action, amount=total, mandate=mandate, reasons=reasons,
             would_pass=would_pass if action != "allow" else [],
             components={k: round(v, 3) for k, v in comps.items()},

@@ -19,6 +19,7 @@ Rules:
 - The actor model reads only `behaviour`. The fraud model reads `risk` plus a short documented list of behaviour signals (canary, probe ratio, coached-session pauses). Counts such as number of clicks or pages are not fraud features.
 - Every payment in a session is checked. `amount` is their total, so a small last payment cannot hide a large earlier one.
 - A breach or an invalid mandate is never `allow` or `step_up`.
+- Trust is 100(1 - p). A hard rule caps it: 20 for a broken or invalid mandate, 40 when a rule requires a hold, 70 when a rule requires a step-up. `fraud_p` is always the model's own estimate.
 - `score` never writes. The bank records mandate use only after a payment goes through.
 - Frequency is counted across sessions through the ledger.
 - Feature code may not depend on the gap between a payment and the event before it: the bank stamps a payment with the last event's time. Pauses are measured between user events.
