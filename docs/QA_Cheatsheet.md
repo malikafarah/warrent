@@ -1,6 +1,6 @@
 # Warrant: judge Q&A cheat sheet (Finals, Know Your Agent)
 
-Numbers: `eval/results.json` and `eval/RESULTS.md`, branch `main`. This sheet is written by `docs/tools/update_deck.py`; do not edit it by hand. Say early: 60 human sessions from 2 people; the 50-human minimum is met, but one person is in train and one in test, so human results come from one unseen person.
+Numbers: `eval/results.json` and `eval/RESULTS.md`, branch `main`. Say early: 60 human sessions from 2 people; the 50-human minimum is met, but one person is in train and one in test, so human results come from one unseen person.
 
 ## The four answers to have ready
 **1. "What data is real?"**
