@@ -1,0 +1,29 @@
+.shell-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap;
+  padding: var(--s3) var(--s6); border-bottom: 2px solid var(--ink); background: var(--paper);
+}
+.mark { display: inline-flex; align-items: center; gap: var(--s2); color: var(--ink); text-decoration: none; font: 600 var(--fs-3)/1 var(--font-serif); }
+.mark:hover { color: var(--ink); }
+.shell-bar nav { display: flex; gap: var(--s1); flex-wrap: wrap; }
+.shell-bar nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s3); color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: var(--fs-1); border-bottom: 3px solid transparent; }
+.shell-bar nav a:hover { color: var(--ink); }
+.shell-bar nav a[aria-current="page"] { color: var(--ink); border-bottom-color: #c8402f; }
+.shell-main { padding: var(--s6); max-width: 1680px; margin: 0 auto; }
+.shell-main.narrow { max-width: 760px; }
+
+.drawer-wrap { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: flex-end; }
+.drawer-scrim { position: absolute; inset: 0; background: rgba(22, 33, 30, 0.45); }
+.drawer {
+  position: relative; width: min(560px, 100%); height: 100%; background: var(--sheet); border-left: 2px solid var(--ink);
+  display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(22, 33, 30, 0.18);
+  animation: slide 0.28s var(--ease);
+}
+@keyframes slide { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.drawer-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--rule); }
+.drawer-head h2 { font-size: var(--fs-3); word-break: break-all; }
+.drawer-body { overflow: auto; padding: var(--s5); flex: 1; }
+
+@media (max-width: 640px) {
+  .shell-bar { padding: var(--s2) var(--s4); }
+  .shell-main { padding: var(--s4); }
+}

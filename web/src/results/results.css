@@ -1,0 +1,12 @@
+.pad { margin: var(--s2) 0 var(--s5); }
+.results { width: 100%; border-collapse: collapse; font-size: var(--fs-2); }
+.results thead th { text-align: left; font-size: var(--fs-0); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); padding: var(--s3); border-bottom: 2px solid var(--ink); }
+.results th.num, .results td.num { text-align: right; }
+.results tbody th, .results tbody td { padding: var(--s4) var(--s3); border-bottom: 1px solid var(--rule); text-align: left; vertical-align: baseline; font-weight: 400; }
+.results tbody td.num { text-align: right; }
+.mname { display: block; font-weight: 600; }
+.mid { font-size: var(--fs-0); }
+.strong { font-size: var(--fs-3); font-weight: 500; }
+.na { color: var(--ink-2); font-family: var(--font-sans); font-style: italic; text-align: left !important; }
+.dataset { margin-top: var(--s7); display: grid; gap: var(--s3); max-width: 640px; }
+.kvrow { display: contents; }

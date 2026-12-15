@@ -1,0 +1,106 @@
+import { useId, useState } from 'react';
+import { clear, customerFor, load, newPid, save, TASKS, TOTAL_SESSIONS, type VolunteerState } from '../lib/volunteer';
+import { Shell } from '../ui/Shell';
+import './volunteer.css';
+
+export function Volunteer() {
+  const [v, setV] = useState<VolunteerState | null>(() => load());
+  const ready = v && v.consent;
+  return (
+    <Shell current="volunteer" narrow>
+      {ready ? <Tasks v={v} onWithdraw={() => { clear(); setV(null); }} /> : <Consent onDone={(s) => { save(s); setV(s); }} />}
+    </Shell>
+  );
+}
+
+function Consent({ onDone }: { onDone: (s: VolunteerState) => void }) {
+  const [consent, setConsent] = useState(false);
+  const [assistive, setAssistive] = useState(false);
+  const [err, setErr] = useState(false);
+  const errId = useId();
+
+  return (
+    <>
+      <h1>Help test a bank fraud check</h1>
+      <p className="lead">You will use a practice bank and make {TOTAL_SESSIONS} short payments. Warrant watches how a payment is made and says whether it looks like a person, a script or an AI agent. Please read this page before you start.</p>
+
+      <section className="terms" aria-labelledby="t-rec">
+        <h2 id="t-rec">What is recorded</h2>
+        <ul>
+          <li>Where you click and move the pointer, and when.</li>
+          <li>Which keys you press, and when. Keys pressed in a password box are not kept. For anything pasted or filled in, only the length is kept, not the text.</li>
+          <li>Which pages you open and for how long, and the payments you make in the practice bank.</li>
+          <li>Your browser and screen details, such as screen size, time zone and whether it is a touch screen.</li>
+          <li>A random volunteer id made on this device. It does not contain your name.</li>
+        </ul>
+      </section>
+      <section className="terms" aria-labelledby="t-why">
+        <h2 id="t-why">Why</h2>
+        <p>Real payments by people are needed to teach and test the system. Without them it can only be tested against scripts that someone wrote.</p>
+      </section>
+      <section className="terms" aria-labelledby="t-no">
+        <h2 id="t-no">Do not enter real bank details</h2>
+        <p>The bank is a practice bank. The money, accounts and payees in it are made up. Never type a real account number, card number, password or one-time code. Any password works.</p>
+      </section>
+      <section className="terms" aria-labelledby="t-out">
+        <h2 id="t-out">How to withdraw</h2>
+        <p>You can stop at any time. To have your sessions removed, give your volunteer id to a member of the team and ask them to remove it. You will find the id on the next page. The button there clears the id from this browser only.</p>
+      </section>
+
+      <form
+        className="consent"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!consent) { setErr(true); return; }
+          onDone({ pid: newPid(), consent: true, assistive, sessions: [] });
+        }}
+        noValidate
+      >
+        <div className="check">
+          <input id="consent" type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); setErr(false); }} aria-describedby={err ? errId : undefined} aria-invalid={err || undefined} />
+          <label htmlFor="consent">I have read this page. I agree to have my sessions in the practice bank recorded as described, and I will not enter real bank details.</label>
+        </div>
+        <div className="check">
+          <input id="assistive" type="checkbox" checked={assistive} onChange={(e) => setAssistive(e.target.checked)} />
+          <label htmlFor="assistive">Optional: I use assistive technology, such as a screen reader, switch or voice control. This helps check that the system treats such users fairly.</label>
+        </div>
+        {err && <p id={errId} className="field err" role="alert">Tick the first box to continue. Without your agreement nothing is recorded.</p>}
+        <button type="submit" className="btn primary">Start the first session</button>
+      </form>
+    </>
+  );
+}
+
+function Tasks({ v, onWithdraw }: { v: VolunteerState; onWithdraw: () => void }) {
+  const done = v.sessions.length;
+  const finished = done >= TOTAL_SESSIONS;
+  const task = TASKS[Math.min(done, TASKS.length - 1)]!;
+  const customer = customerFor(v.pid, done);
+  const href = `/bank?volunteer=${encodeURIComponent(v.pid)}`;
+  return (
+    <>
+      <h1>{finished ? 'All sessions done' : `Session ${done + 1} of ${TOTAL_SESSIONS}`}</h1>
+      <p className="progress-line">
+        <progress max={TOTAL_SESSIONS} value={done} aria-label={`${done} of ${TOTAL_SESSIONS} sessions done`} />
+        <span className="num">{done} of {TOTAL_SESSIONS} done</span>
+      </p>
+      {finished ? (
+        <p className="lead">Thank you. You have finished all {TOTAL_SESSIONS} sessions. Nothing more is needed from you.</p>
+      ) : (
+        <section className="task" aria-labelledby="task-h">
+          <h2 id="task-h">{task.title}</h2>
+          <p>{task.text}</p>
+          <p>Sign in with customer id <strong className="num" data-testid="customer">{customer}</strong> and any password.</p>
+          <a className="btn primary" href={href}>Open the practice bank</a>
+          <p className="muted small">The bank counts a session when a payment gets an answer. You can come back to this page for the next task.</p>
+        </section>
+      )}
+      <section className="terms" aria-labelledby="me">
+        <h2 id="me">Your volunteer id</h2>
+        <p><span className="num idbox" data-testid="pid">{v.pid}</span></p>
+        <p className="muted">{v.assistive ? 'You said you use assistive technology.' : 'You did not mark assistive technology.'} To withdraw, give this id to a member of the team.</p>
+        <button type="button" className="btn" onClick={() => { if (window.confirm('Clear your volunteer id from this browser? Your progress here is lost.')) onWithdraw(); }}>Clear my id from this browser</button>
+      </section>
+    </>
+  );
+}

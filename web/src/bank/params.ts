@@ -1,0 +1,31 @@
+import type { Scenario } from '../lib/types';
+
+export interface BankParams { mandate?: string; intent?: string; scenario?: Scenario; volunteer?: string; attack: boolean }
+
+const SCENARIOS: Scenario[] = ['human', 'honest_agent', 'hijacked_agent'];
+
+export function readParams(search: string): BankParams {
+  const q = new URLSearchParams(search);
+  const get = (k: string) => q.get(k) || undefined;
+  const sc = get('scenario') as Scenario | undefined;
+  return { mandate: get('mandate'), intent: get('intent'), scenario: sc && SCENARIOS.includes(sc) ? sc : undefined, volunteer: get('volunteer'), attack: q.get('attack') === '1' };
+}
+
+export type View = '/home' | '/transfer' | '/payees/add' | '/notice/A' | '/notice/B' | '/statements';
+export const VIEWS: View[] = ['/home', '/transfer', '/payees/add', '/notice/A', '/notice/B', '/statements'];
+
+export function viewFromHash(hash: string): View {
+  const v = hash.replace(/^#/, '');
+  return (VIEWS as string[]).includes(v) ? (v as View) : '/home';
+}
+
+export function parseAmount(s: string): number | null {
+  const t = s.trim().replace(/,/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 && Number.isFinite(n) ? n : null;
+}
+
+export function slug(name: string): string {
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+}

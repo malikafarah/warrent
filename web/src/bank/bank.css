@@ -1,0 +1,64 @@
+/* The practice bank has its own look so nobody mistakes it for the analyst tool. */
+.bank {
+  --b-navy: #173a6b; --b-navy-hi: #0f2a50; --b-bg: #eef2f7; --b-line: #c3cddb; --b-ink: #14202e; --b-mute: #43515f;
+  min-height: 100vh; background: var(--b-bg); color: var(--b-ink); font-family: var(--font-sans); display: flex; flex-direction: column; position: relative;
+}
+.bank a { color: var(--b-navy); }
+.bank .muted, .bank .hint { color: var(--b-mute); }
+.bank-bar { background: var(--b-navy); color: #fff; display: flex; justify-content: space-between; align-items: center; gap: var(--s4); padding: var(--s3) var(--s6); flex-wrap: wrap; }
+.bank-bar p { margin: 0; }
+.brand { font: 600 var(--fs-3)/1.2 var(--font-sans); display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.brand-mark { width: 22px; height: 22px; background: #f2c14e; border-radius: 50% 50% 50% 0; display: inline-block; }
+.practice { font-size: var(--fs-0); font-weight: 600; border: 1px solid #fff; padding: 1px 8px; border-radius: 99px; }
+.bank-nav { display: flex; flex-wrap: wrap; background: #fff; border-bottom: 1px solid var(--b-line); padding: 0 var(--s5); }
+.bank-nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--s4); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; color: var(--b-ink); }
+.bank-nav a:hover { background: var(--b-bg); }
+.bank-nav a[aria-current="page"] { border-bottom-color: var(--b-navy); color: var(--b-navy); }
+.bank-main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: var(--s6) var(--s5); display: grid; gap: var(--s5); align-content: start; position: relative; }
+.bank h1 { font-family: var(--font-sans); font-size: var(--fs-4); font-weight: 600; letter-spacing: -0.01em; }
+.bank h2 { font-family: var(--font-sans); font-size: var(--fs-2); }
+.bank-foot { padding: var(--s4) var(--s6); font-size: var(--fs-0); color: var(--b-mute); border-top: 1px solid var(--b-line); background: #fff; }
+.bank .btn { border-color: var(--b-navy); color: var(--b-navy); }
+.bank .btn.primary { background: var(--b-navy); color: #fff; }
+.bank .btn.primary:hover { background: var(--b-navy-hi); }
+.bank .btn:hover:not(.primary) { background: #dfe7f1; color: var(--b-navy); }
+.panel { background: #fff; border: 1px solid var(--b-line); border-radius: 6px; padding: var(--s5); display: grid; gap: var(--s4); }
+.login { max-width: 460px; margin: var(--s6) auto 0; }
+.login form { display: grid; gap: var(--s4); }
+.panel form, form.panel { display: grid; gap: var(--s4); }
+.panel .btn { justify-self: start; }
+.balance { background: #fff; border: 1px solid var(--b-line); border-radius: 6px; padding: var(--s5); }
+.balance h2 { font-size: var(--fs-1); color: var(--b-mute); font-weight: 600; }
+.amount { font-size: var(--fs-5); margin: var(--s1) 0 0; }
+.block { display: grid; gap: var(--s3); }
+.payees { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--b-line); border-radius: 6px; }
+.payees li { display: flex; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--b-line); }
+.payees li:last-child { border-bottom: 0; }
+.actions { display: flex; gap: var(--s3); flex-wrap: wrap; margin: 0; }
+.memo { background: #fff7dc; border: 1px solid #b58b00; border-radius: 6px; padding: var(--s4); display: grid; gap: var(--s2); }
+.memo h2 { font-size: var(--fs-1); }
+.decision { border-width: 2px; }
+.decision.allow { border-color: var(--allow); }
+.decision.step_up { border-color: var(--step); }
+.decision.hold { border-color: var(--hold); }
+.decision.block { border-color: var(--block); }
+.msg { font-weight: 600; margin: 0; }
+.stepup { max-width: 260px; }
+.notice { display: grid; gap: var(--s3); max-width: 62ch; }
+.stmt { width: 100%; border-collapse: collapse; background: #fff; }
+.stmt th, .stmt td { padding: var(--s3); text-align: left; border-bottom: 1px solid var(--b-line); }
+.stmt .num { text-align: right; }
+.vol-back { margin: 0; }
+.field .err, .field.err { color: var(--bad); font-weight: 600; }
+
+/* Never seen, never read aloud. aria-hidden is set in the markup. */
+.canary { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; overflow: hidden; padding: 0; border: 0; }
+.offscreen { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; }
+
+@media (max-width: 640px) {
+  .bank-bar { padding: var(--s3) var(--s4); }
+  .bank-nav { padding: 0 var(--s2); }
+  .bank-nav a { padding: 0 var(--s3); }
+  .bank-main { padding: var(--s5) var(--s4); }
+  .amount { font-size: var(--fs-4); }
+}
