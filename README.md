@@ -45,7 +45,7 @@ Numbers come from `eval/results.json` and `eval/RESULTS.md`, written by `make ev
 6. `make data` merges everything into `data/sessions.jsonl` and prints counts against the brief's minimums.
 7. `make train` writes `models/`. `make eval` writes `eval/results.json` and `eval/RESULTS.md` (`BOOT=1000` sets bootstrap draws). Seeds are fixed.
 
-Steps 6 and 7 are repeatable from a copy of `data/sessions.jsonl` and `data/keys/` (public keys only). Details and the full command list are in [docs/DATA.md](docs/DATA.md).
+The collected dataset is committed compressed. Run `gunzip -k data/sessions.jsonl.gz`, then step 7 repeats the training and the results with `data/keys/` (public keys only). Details and the full command list are in [docs/DATA.md](docs/DATA.md).
 
 Tests and lint: `make test` (ruff, pytest, web typecheck and tests). Tests use a fake bank and a scripted fake model; they make no paid calls.
 

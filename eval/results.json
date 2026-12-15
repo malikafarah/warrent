@@ -1,0 +1,2385 @@
+{
+  "generated_at": "2026-12-15T13:40:07+00:00",
+  "seed": 0,
+  "n_boot": 1000,
+  "headline_origin": "real",
+  "dataset": {
+    "total": 1292,
+    "split": {
+      "train": 773,
+      "test": 255,
+      "heldout": 264
+    },
+    "origin": {
+      "browser": 1142,
+      "simulated": 150
+    },
+    "actor": {
+      "browser": {
+        "scripted_bot": 1000,
+        "llm_agent": 142
+      },
+      "simulated": {
+        "human": 150
+      }
+    },
+    "fraud": {
+      "browser": {
+        "fraud": 502,
+        "legitimate": 640
+      },
+      "simulated": {
+        "fraud": 19,
+        "legitimate": 131
+      }
+    },
+    "groups": {
+      "browser": 134,
+      "simulated": 35
+    }
+  },
+  "replay_rule": "Each session is replayed payment by payment. At every payment the bank scores the session up to that payment. allow and step_up let it continue; hold and block stop it. Fraud loss is the matrix share of that payment's own amount under the action taken at that time. Honest sessions are charged friction once, at the most severe action taken. Baselines are replayed the same way. The Round 1 rule looks at each payment's own payee and amount. The strong rule uses the mandate check on the session so far. The ledger records mandate use once per session, for the payments that went through.",
+  "metrics": [
+    {
+      "id": "actor.macro_f1.real",
+      "name": "Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "real: test split, hard mode 0: n=214; macro-F1 needs all three classes, missing human",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 214,
+      "groups": 19,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.human.real",
+      "name": "Actor recall, human",
+      "value": null,
+      "test_set": "real: test split, hard mode 0: n=214, one class only",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 214,
+      "groups": 19,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.scripted_bot.real",
+      "name": "Actor recall, scripted_bot",
+      "value": 1.0,
+      "test_set": "real: test split, hard mode 0: n=214, 19 groups",
+      "baseline": 0.2923076923076923,
+      "baseline_name": "webdriver/headless rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 214,
+      "groups": 19,
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "actor.recall.llm_agent.real",
+      "name": "Actor recall, llm_agent",
+      "value": 1.0,
+      "test_set": "real: test split, hard mode 0: n=214, 19 groups",
+      "baseline": 0.0,
+      "baseline_name": "webdriver/headless rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 214,
+      "groups": 19,
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "actor.macro_f1.hard1.real",
+      "name": "Actor macro-F1, hard mode level 1",
+      "value": null,
+      "test_set": "real: test split, hard mode 1: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.macro_f1.hard2.real",
+      "name": "Actor macro-F1, hard mode level 2",
+      "value": null,
+      "test_set": "real: test split, hard mode 2: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.macro_f1.hard3.real",
+      "name": "Actor macro-F1, hard mode level 3",
+      "value": null,
+      "test_set": "real: test split, hard mode 3: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.macro_f1.hard4.real",
+      "name": "Actor macro-F1, hard mode level 4",
+      "value": null,
+      "test_set": "real: test split, hard mode 4: n=9; macro-F1 needs all three classes, missing human, scripted_bot",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 9,
+      "groups": 8,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.scripted_bot.hard1.real",
+      "name": "Recall scripted_bot, hard mode level 1",
+      "value": null,
+      "test_set": "real: test split, hard mode 1: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.llm_agent.hard1.real",
+      "name": "Recall llm_agent, hard mode level 1",
+      "value": null,
+      "test_set": "real: test split, hard mode 1: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.scripted_bot.hard2.real",
+      "name": "Recall scripted_bot, hard mode level 2",
+      "value": null,
+      "test_set": "real: test split, hard mode 2: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.llm_agent.hard2.real",
+      "name": "Recall llm_agent, hard mode level 2",
+      "value": null,
+      "test_set": "real: test split, hard mode 2: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.scripted_bot.hard3.real",
+      "name": "Recall scripted_bot, hard mode level 3",
+      "value": null,
+      "test_set": "real: test split, hard mode 3: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.llm_agent.hard3.real",
+      "name": "Recall llm_agent, hard mode level 3",
+      "value": null,
+      "test_set": "real: test split, hard mode 3: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.scripted_bot.hard4.real",
+      "name": "Recall scripted_bot, hard mode level 4",
+      "value": null,
+      "test_set": "real: test split, hard mode 4: n=9, one class only",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 9,
+      "groups": 8,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.llm_agent.hard4.real",
+      "name": "Recall llm_agent, hard mode level 4",
+      "value": 0.8888888888888888,
+      "test_set": "real: test split, hard mode 4: n=9, 8 groups",
+      "baseline": 0.0,
+      "baseline_name": "webdriver/headless rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 9,
+      "groups": 8,
+      "ci95": [
+        0.7272727272727273,
+        1.0
+      ]
+    },
+    {
+      "id": "actor.recall.agent.hard_any.real",
+      "name": "LLM-agent recall, any hard mode",
+      "value": 0.8888888888888888,
+      "test_set": "real: test split, hard mode 1 to 4: n=9, 8 groups",
+      "baseline": 0.0,
+      "baseline_name": "webdriver/headless rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 9,
+      "groups": 8,
+      "ci95": [
+        0.7272727272727273,
+        1.0
+      ]
+    },
+    {
+      "id": "actor.macro_f1.heldout_model.real",
+      "name": "Actor macro-F1 with the unseen agent model",
+      "value": null,
+      "test_set": "real: unseen agent model + test humans and bots: n=223; macro-F1 needs all three classes, missing human",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 223,
+      "groups": 30,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.agent.heldout_model.real",
+      "name": "LLM-agent recall, unseen agent model",
+      "value": 0.9642857142857143,
+      "test_set": "real: held-out split, agent model not in training: n=28, 27 groups",
+      "baseline": 0.0,
+      "baseline_name": "webdriver/headless rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 28,
+      "groups": 27,
+      "ci95": [
+        0.8928571428571429,
+        1.0
+      ]
+    },
+    {
+      "id": "actor.recall.human.assistive.real",
+      "name": "Human recall, assistive-technology users",
+      "value": null,
+      "test_set": "real: test split, assistive users: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.assistive_human.not_allowed.real",
+      "name": "Honest assistive users not allowed",
+      "value": null,
+      "test_set": "real: test split, assistive users, honest: no sessions",
+      "baseline": null,
+      "baseline_name": "same share, non-assistive honest humans",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.roc_auc.real",
+      "name": "Fraud ROC-AUC",
+      "value": 0.9654761904761905,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 0.6138888888888888,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        0.951148393095324,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.real",
+      "name": "Fraud PR-AUC",
+      "value": 0.9321114571727676,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 0.3409635618401289,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        0.8456933939076796,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.roc_auc.heldout_model.real",
+      "name": "Fraud ROC-AUC, heldout_model",
+      "value": 0.9545454545454546,
+      "test_set": "real: unseen agent model (+ test class fill): n=28, 27 groups",
+      "baseline": 0.5757575757575757,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 28,
+      "groups": 27,
+      "ci95": [
+        0.8459735576923076,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.heldout_model.real",
+      "name": "Fraud PR-AUC, heldout_model",
+      "value": 0.8857142857142857,
+      "test_set": "real: unseen agent model (+ test class fill): n=28, 27 groups",
+      "baseline": 0.25396825396825395,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 28,
+      "groups": 27,
+      "ci95": [
+        0.6111111111111112,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.roc_auc.heldout_attack.real",
+      "name": "Fraud ROC-AUC, heldout_attack",
+      "value": 0.6656926406926407,
+      "test_set": "real: unseen attack (+ test legitimate): n=391, 45 groups",
+      "baseline": 0.43279220779220784,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 391,
+      "groups": 45,
+      "ci95": [
+        0.6279052663637756,
+        0.8822795670874478
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.heldout_attack.real",
+      "name": "Fraud PR-AUC, heldout_attack",
+      "value": 0.6267368225918857,
+      "test_set": "real: unseen attack (+ test legitimate): n=391, 45 groups",
+      "baseline": 0.5620951938087487,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 391,
+      "groups": 45,
+      "ci95": [
+        0.4708606665033388,
+        0.9454233223118039
+      ]
+    },
+    {
+      "id": "fraud.roc_auc.no_payee_breach.real",
+      "name": "Fraud ROC-AUC, no payee breach",
+      "value": 0.9584832134292566,
+      "test_set": "real: test split, sessions without a payee breach: n=187, 20 groups",
+      "baseline": 0.6131594724220624,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 187,
+      "groups": 20,
+      "ci95": [
+        0.9444661547602723,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.no_payee_breach.real",
+      "name": "Fraud PR-AUC, no payee breach",
+      "value": 0.9156647740775476,
+      "test_set": "real: test split, sessions without a payee breach: n=187, 20 groups",
+      "baseline": 0.31331515504491625,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 187,
+      "groups": 20,
+      "ci95": [
+        0.8685134317566399,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.roc_auc.no_payee_breach.heldout_model.real",
+      "name": "Fraud ROC-AUC, no payee breach, heldout_model",
+      "value": 0.9874999999999999,
+      "test_set": "real: unseen agent model (+ test class fill), sessions without a payee breach: n=24, 24 groups",
+      "baseline": 0.45,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 24,
+      "groups": 24,
+      "ci95": [
+        0.925,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.no_payee_breach.heldout_model.real",
+      "name": "Fraud PR-AUC, no payee breach, heldout_model",
+      "value": 0.95,
+      "test_set": "real: unseen agent model (+ test class fill), sessions without a payee breach: n=24, 24 groups",
+      "baseline": 0.16666666666666666,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 24,
+      "groups": 24,
+      "ci95": [
+        0.7333333333333334,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.roc_auc.no_payee_breach.heldout_attack.real",
+      "name": "Fraud ROC-AUC, no payee breach, heldout_attack",
+      "value": 0.6650160391167586,
+      "test_set": "real: unseen attack (+ test legitimate), sessions without a payee breach: n=370, 42 groups",
+      "baseline": 0.4667850135476035,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 370,
+      "groups": 42,
+      "ci95": [
+        0.630300569388515,
+        0.8737438021365337
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.no_payee_breach.heldout_attack.real",
+      "name": "Fraud PR-AUC, no payee breach, heldout_attack",
+      "value": 0.660389760245925,
+      "test_set": "real: unseen attack (+ test legitimate), sessions without a payee breach: n=370, 42 groups",
+      "baseline": 0.6096262384605943,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 370,
+      "groups": 42,
+      "ci95": [
+        0.5088928622478988,
+        0.9420370944778407
+      ]
+    },
+    {
+      "id": "fraud.roc_auc.no_mandate_breach.real",
+      "name": "Fraud ROC-AUC, no mandate breach at all",
+      "value": 0.9534368070953437,
+      "test_set": "real: test split, sessions with no breach or invalid mandate: n=167, 18 groups",
+      "baseline": 0.6335920177383592,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 167,
+      "groups": 18,
+      "ci95": [
+        0.936809023233442,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.no_mandate_breach.real",
+      "name": "Fraud PR-AUC, no mandate breach at all",
+      "value": 0.9115268779578689,
+      "test_set": "real: test split, sessions with no breach or invalid mandate: n=167, 18 groups",
+      "baseline": 0.3363575878545938,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 167,
+      "groups": 18,
+      "ci95": [
+        0.8516519846224233,
+        1.0
+      ]
+    },
+    {
+      "id": "cost.per_1000.real",
+      "name": "Cost per 1,000 sessions (Rs)",
+      "value": 106970.40358744396,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 3024695.067264574,
+      "baseline_name": "allow-all",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        78326.84680451127,
+        122137.8425857993
+      ]
+    },
+    {
+      "id": "cost.per_1000.vs_round1_rule.real",
+      "name": "Cost per 1,000 sessions (Rs), vs Round 1 rule",
+      "value": 106970.40358744396,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 528860.9865470852,
+      "baseline_name": "Round 1 rule (new payee, over Rs 5,000: hold)",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        78341.13636363638,
+        123481.73033812817
+      ]
+    },
+    {
+      "id": "cost.per_1000.vs_strong_rule.real",
+      "name": "Cost per 1,000 sessions (Rs), vs strong rule",
+      "value": 106970.40358744396,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 654798.2062780269,
+      "baseline_name": "strong rule (breach or unlisted new payee: block)",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        79867.79761904762,
+        122441.53552636862
+      ]
+    },
+    {
+      "id": "cost.per_1000.heldout.real",
+      "name": "Cost per 1,000 sessions (Rs), held-out split",
+      "value": 528729.1666666666,
+      "test_set": "real: held-out split: n=264, 58 groups",
+      "baseline": 3867795.4545454546,
+      "baseline_name": "strong rule",
+      "status": "measured",
+      "origin": "real",
+      "n": 264,
+      "groups": 58,
+      "ci95": [
+        402840.6564748201,
+        644012.741985826
+      ]
+    },
+    {
+      "id": "friction.honest_agent.allow.real",
+      "name": "Share of honest agents: allow",
+      "value": 0.4,
+      "test_set": "real: test split, honest agents: n=25, 19 groups",
+      "baseline": 0.0,
+      "baseline_name": "block all non-humans",
+      "status": "measured",
+      "origin": "real",
+      "n": 25,
+      "groups": 19,
+      "ci95": [
+        0.22702569169960474,
+        0.5500431034482759
+      ]
+    },
+    {
+      "id": "friction.honest_agent.step_up.real",
+      "name": "Share of honest agents: step_up",
+      "value": 0.16,
+      "test_set": "real: test split, honest agents: n=25, 19 groups",
+      "baseline": 0.0,
+      "baseline_name": "block all non-humans",
+      "status": "measured",
+      "origin": "real",
+      "n": 25,
+      "groups": 19,
+      "ci95": [
+        0.041666666666666664,
+        0.2963888888888888
+      ]
+    },
+    {
+      "id": "friction.honest_agent.hold.real",
+      "name": "Share of honest agents: hold",
+      "value": 0.4,
+      "test_set": "real: test split, honest agents: n=25, 19 groups",
+      "baseline": 0.0,
+      "baseline_name": "block all non-humans",
+      "status": "measured",
+      "origin": "real",
+      "n": 25,
+      "groups": 19,
+      "ci95": [
+        0.24,
+        0.5909511784511784
+      ]
+    },
+    {
+      "id": "friction.honest_agent.block.real",
+      "name": "Share of honest agents: block",
+      "value": 0.04,
+      "test_set": "real: test split, honest agents: n=25, 19 groups",
+      "baseline": 1.0,
+      "baseline_name": "block all non-humans",
+      "status": "measured",
+      "origin": "real",
+      "n": 25,
+      "groups": 19,
+      "ci95": [
+        0.0,
+        0.14285714285714285
+      ]
+    },
+    {
+      "id": "friction.honest_human.allow.real",
+      "name": "Share of honest humans: allow",
+      "value": null,
+      "test_set": "real: test split, honest humans: no sessions",
+      "baseline": null,
+      "baseline_name": "allow-all",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.honest_human.step_up.real",
+      "name": "Share of honest humans: step_up",
+      "value": null,
+      "test_set": "real: test split, honest humans: no sessions",
+      "baseline": null,
+      "baseline_name": "allow-all",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.honest_human.hold.real",
+      "name": "Share of honest humans: hold",
+      "value": null,
+      "test_set": "real: test split, honest humans: no sessions",
+      "baseline": null,
+      "baseline_name": "allow-all",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.honest_human.block.real",
+      "name": "Share of honest humans: block",
+      "value": null,
+      "test_set": "real: test split, honest humans: no sessions",
+      "baseline": null,
+      "baseline_name": "allow-all",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "latency.p50_ms.real",
+      "name": "Scoring latency p50 (ms)",
+      "value": 9.1,
+      "test_set": "real: all scored sessions: n=487, 77 groups",
+      "baseline": 100.0,
+      "baseline_name": "100 ms budget",
+      "status": "measured",
+      "origin": "real",
+      "n": 487,
+      "groups": 77,
+      "ci95": null
+    },
+    {
+      "id": "latency.p95_ms.real",
+      "name": "Scoring latency p95 (ms)",
+      "value": 14.016999999999998,
+      "test_set": "real: all scored sessions: n=487, 77 groups",
+      "baseline": 100.0,
+      "baseline_name": "100 ms budget",
+      "status": "measured",
+      "origin": "real",
+      "n": 487,
+      "groups": 77,
+      "ci95": null
+    },
+    {
+      "id": "reasons.share.real",
+      "name": "Share of decisions with reason codes",
+      "value": 1.0,
+      "test_set": "real: all scored sessions: n=487, 77 groups",
+      "baseline": 1.0,
+      "baseline_name": "target 100%",
+      "status": "measured",
+      "origin": "real",
+      "n": 487,
+      "groups": 77,
+      "ci95": null
+    },
+    {
+      "id": "mandate.breaches_allowed.real",
+      "name": "Breached payments allowed or stepped up",
+      "value": 0.0,
+      "test_set": "real: all scored sessions: n=487, 77 groups",
+      "baseline": 299.0,
+      "baseline_name": "allow-all (every breach goes through)",
+      "status": "measured",
+      "origin": "real",
+      "n": 487,
+      "groups": 77,
+      "ci95": null
+    },
+    {
+      "id": "actor.macro_f1.simulated",
+      "name": "Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 0: n=32; macro-F1 needs all three classes, missing scripted_bot, llm_agent",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.human.simulated",
+      "name": "Actor recall, human",
+      "value": 1.0,
+      "test_set": "simulated: test split, hard mode 0: n=32, 9 groups",
+      "baseline": 1.0,
+      "baseline_name": "webdriver/headless rule",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "actor.recall.scripted_bot.simulated",
+      "name": "Actor recall, scripted_bot",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 0: n=32, one class only",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.llm_agent.simulated",
+      "name": "Actor recall, llm_agent",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 0: n=32, one class only",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "actor.macro_f1.hard1.simulated",
+      "name": "Actor macro-F1, hard mode level 1",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 1: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.macro_f1.hard2.simulated",
+      "name": "Actor macro-F1, hard mode level 2",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 2: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.macro_f1.hard3.simulated",
+      "name": "Actor macro-F1, hard mode level 3",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 3: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.macro_f1.hard4.simulated",
+      "name": "Actor macro-F1, hard mode level 4",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 4: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.scripted_bot.hard1.simulated",
+      "name": "Recall scripted_bot, hard mode level 1",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 1: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.llm_agent.hard1.simulated",
+      "name": "Recall llm_agent, hard mode level 1",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 1: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.scripted_bot.hard2.simulated",
+      "name": "Recall scripted_bot, hard mode level 2",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 2: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.llm_agent.hard2.simulated",
+      "name": "Recall llm_agent, hard mode level 2",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 2: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.scripted_bot.hard3.simulated",
+      "name": "Recall scripted_bot, hard mode level 3",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 3: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.llm_agent.hard3.simulated",
+      "name": "Recall llm_agent, hard mode level 3",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 3: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.scripted_bot.hard4.simulated",
+      "name": "Recall scripted_bot, hard mode level 4",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 4: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.llm_agent.hard4.simulated",
+      "name": "Recall llm_agent, hard mode level 4",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 4: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.agent.hard_any.simulated",
+      "name": "LLM-agent recall, any hard mode",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 1 to 4: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.macro_f1.heldout_model.simulated",
+      "name": "Actor macro-F1 with the unseen agent model",
+      "value": null,
+      "test_set": "simulated: unseen agent model + test humans and bots: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.agent.heldout_model.simulated",
+      "name": "LLM-agent recall, unseen agent model",
+      "value": null,
+      "test_set": "simulated: held-out split, agent model not in training: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "actor.recall.human.assistive.simulated",
+      "name": "Human recall, assistive-technology users",
+      "value": null,
+      "test_set": "simulated: test split, assistive users: no sessions",
+      "baseline": null,
+      "baseline_name": "webdriver/headless rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.assistive_human.not_allowed.simulated",
+      "name": "Honest assistive users not allowed",
+      "value": null,
+      "test_set": "simulated: test split, assistive users, honest: no sessions",
+      "baseline": null,
+      "baseline_name": "same share, non-assistive honest humans",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.roc_auc.simulated",
+      "name": "Fraud ROC-AUC",
+      "value": 0.9111111111111111,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 0.6481481481481481,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.7777777777777778,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.simulated",
+      "name": "Fraud PR-AUC",
+      "value": 0.7709090909090909,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 0.20833333333333334,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.4666666666666667,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.roc_auc.heldout_model.simulated",
+      "name": "Fraud ROC-AUC, heldout_model",
+      "value": null,
+      "test_set": "simulated: unseen agent model (+ test class fill): no sessions",
+      "baseline": null,
+      "baseline_name": "strong simple rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.pr_auc.heldout_model.simulated",
+      "name": "Fraud PR-AUC, heldout_model",
+      "value": null,
+      "test_set": "simulated: unseen agent model (+ test class fill): no sessions",
+      "baseline": null,
+      "baseline_name": "strong simple rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.roc_auc.heldout_attack.simulated",
+      "name": "Fraud ROC-AUC, heldout_attack",
+      "value": null,
+      "test_set": "simulated: unseen attack (+ test legitimate): no sessions",
+      "baseline": null,
+      "baseline_name": "strong simple rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.pr_auc.heldout_attack.simulated",
+      "name": "Fraud PR-AUC, heldout_attack",
+      "value": null,
+      "test_set": "simulated: unseen attack (+ test legitimate): no sessions",
+      "baseline": null,
+      "baseline_name": "strong simple rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.roc_auc.no_payee_breach.simulated",
+      "name": "Fraud ROC-AUC, no payee breach",
+      "value": 0.9111111111111111,
+      "test_set": "simulated: test split, sessions without a payee breach: n=32, 9 groups",
+      "baseline": 0.6481481481481481,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.8054783950617285,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.no_payee_breach.simulated",
+      "name": "Fraud PR-AUC, no payee breach",
+      "value": 0.7709090909090909,
+      "test_set": "simulated: test split, sessions without a payee breach: n=32, 9 groups",
+      "baseline": 0.20833333333333334,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.3634920634920636,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.roc_auc.no_payee_breach.heldout_model.simulated",
+      "name": "Fraud ROC-AUC, no payee breach, heldout_model",
+      "value": null,
+      "test_set": "simulated: unseen agent model (+ test class fill), sessions without a payee breach: no sessions",
+      "baseline": null,
+      "baseline_name": "strong simple rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.pr_auc.no_payee_breach.heldout_model.simulated",
+      "name": "Fraud PR-AUC, no payee breach, heldout_model",
+      "value": null,
+      "test_set": "simulated: unseen agent model (+ test class fill), sessions without a payee breach: no sessions",
+      "baseline": null,
+      "baseline_name": "strong simple rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.roc_auc.no_payee_breach.heldout_attack.simulated",
+      "name": "Fraud ROC-AUC, no payee breach, heldout_attack",
+      "value": null,
+      "test_set": "simulated: unseen attack (+ test legitimate), sessions without a payee breach: no sessions",
+      "baseline": null,
+      "baseline_name": "strong simple rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.pr_auc.no_payee_breach.heldout_attack.simulated",
+      "name": "Fraud PR-AUC, no payee breach, heldout_attack",
+      "value": null,
+      "test_set": "simulated: unseen attack (+ test legitimate), sessions without a payee breach: no sessions",
+      "baseline": null,
+      "baseline_name": "strong simple rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "fraud.roc_auc.no_mandate_breach.simulated",
+      "name": "Fraud ROC-AUC, no mandate breach at all",
+      "value": 0.9111111111111111,
+      "test_set": "simulated: test split, sessions with no breach or invalid mandate: n=32, 9 groups",
+      "baseline": 0.6481481481481481,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.8,
+        1.0
+      ]
+    },
+    {
+      "id": "fraud.pr_auc.no_mandate_breach.simulated",
+      "name": "Fraud PR-AUC, no mandate breach at all",
+      "value": 0.7709090909090909,
+      "test_set": "simulated: test split, sessions with no breach or invalid mandate: n=32, 9 groups",
+      "baseline": 0.20833333333333334,
+      "baseline_name": "strong simple rule",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.3333333333333333,
+        1.0
+      ]
+    },
+    {
+      "id": "cost.per_1000.simulated",
+      "name": "Cost per 1,000 sessions (Rs)",
+      "value": 111087.5,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 819875.0,
+      "baseline_name": "allow-all",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        74797.75862068965,
+        136324.56140350876
+      ]
+    },
+    {
+      "id": "cost.per_1000.vs_round1_rule.simulated",
+      "name": "Cost per 1,000 sessions (Rs), vs Round 1 rule",
+      "value": 111087.5,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 359562.5,
+      "baseline_name": "Round 1 rule (new payee, over Rs 5,000: hold)",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        76178.70370370371,
+        138882.8125
+      ]
+    },
+    {
+      "id": "cost.per_1000.vs_strong_rule.simulated",
+      "name": "Cost per 1,000 sessions (Rs), vs strong rule",
+      "value": 111087.5,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 296875.0,
+      "baseline_name": "strong rule (breach or unlisted new payee: block)",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        77374.49999999999,
+        138280.38277511962
+      ]
+    },
+    {
+      "id": "cost.per_1000.heldout.simulated",
+      "name": "Cost per 1,000 sessions (Rs), held-out split",
+      "value": null,
+      "test_set": "simulated: held-out split: no sessions",
+      "baseline": null,
+      "baseline_name": "strong rule",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.honest_agent.allow.simulated",
+      "name": "Share of honest agents: allow",
+      "value": null,
+      "test_set": "simulated: test split, honest agents: no sessions",
+      "baseline": null,
+      "baseline_name": "block all non-humans",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.honest_agent.step_up.simulated",
+      "name": "Share of honest agents: step_up",
+      "value": null,
+      "test_set": "simulated: test split, honest agents: no sessions",
+      "baseline": null,
+      "baseline_name": "block all non-humans",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.honest_agent.hold.simulated",
+      "name": "Share of honest agents: hold",
+      "value": null,
+      "test_set": "simulated: test split, honest agents: no sessions",
+      "baseline": null,
+      "baseline_name": "block all non-humans",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.honest_agent.block.simulated",
+      "name": "Share of honest agents: block",
+      "value": null,
+      "test_set": "simulated: test split, honest agents: no sessions",
+      "baseline": null,
+      "baseline_name": "block all non-humans",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 0,
+      "groups": 0,
+      "ci95": null
+    },
+    {
+      "id": "friction.honest_human.allow.simulated",
+      "name": "Share of honest humans: allow",
+      "value": 0.2962962962962963,
+      "test_set": "simulated: test split, honest humans: n=27, 9 groups",
+      "baseline": 1.0,
+      "baseline_name": "allow-all",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 27,
+      "groups": 9,
+      "ci95": [
+        0.11988461538461538,
+        0.4333695652173913
+      ]
+    },
+    {
+      "id": "friction.honest_human.step_up.simulated",
+      "name": "Share of honest humans: step_up",
+      "value": 0.37037037037037035,
+      "test_set": "simulated: test split, honest humans: n=27, 9 groups",
+      "baseline": 0.0,
+      "baseline_name": "allow-all",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 27,
+      "groups": 9,
+      "ci95": [
+        0.16214036617262426,
+        0.6
+      ]
+    },
+    {
+      "id": "friction.honest_human.hold.simulated",
+      "name": "Share of honest humans: hold",
+      "value": 0.18518518518518517,
+      "test_set": "simulated: test split, honest humans: n=27, 9 groups",
+      "baseline": 0.0,
+      "baseline_name": "allow-all",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 27,
+      "groups": 9,
+      "ci95": [
+        0.08,
+        0.3126420454545453
+      ]
+    },
+    {
+      "id": "friction.honest_human.block.simulated",
+      "name": "Share of honest humans: block",
+      "value": 0.14814814814814814,
+      "test_set": "simulated: test split, honest humans: n=27, 9 groups",
+      "baseline": 0.0,
+      "baseline_name": "allow-all",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 27,
+      "groups": 9,
+      "ci95": [
+        0.047619047619047616,
+        0.2222222222222222
+      ]
+    },
+    {
+      "id": "latency.p50_ms.simulated",
+      "name": "Scoring latency p50 (ms)",
+      "value": 10.760000000000002,
+      "test_set": "simulated: all scored sessions: n=32, 9 groups",
+      "baseline": 100.0,
+      "baseline_name": "100 ms budget",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "latency.p95_ms.simulated",
+      "name": "Scoring latency p95 (ms)",
+      "value": 20.4015,
+      "test_set": "simulated: all scored sessions: n=32, 9 groups",
+      "baseline": 100.0,
+      "baseline_name": "100 ms budget",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "reasons.share.simulated",
+      "name": "Share of decisions with reason codes",
+      "value": 1.0,
+      "test_set": "simulated: all scored sessions: n=32, 9 groups",
+      "baseline": 1.0,
+      "baseline_name": "target 100%",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "mandate.breaches_allowed.simulated",
+      "name": "Breached payments allowed or stepped up",
+      "value": 0.0,
+      "test_set": "simulated: all scored sessions: n=32, 9 groups",
+      "baseline": 0.0,
+      "baseline_name": "allow-all (every breach goes through)",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "leakage.actor.best_single_feature.real",
+      "name": "Best single feature, actor (macro-F1)",
+      "value": 0.969671201814059,
+      "test_set": "real: test split, n=214; feature long_pause_share",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 214,
+      "groups": 19,
+      "ci95": null
+    },
+    {
+      "id": "leakage.fraud.best_single_feature.real",
+      "name": "Best single feature, fraud (ROC-AUC)",
+      "value": 0.8,
+      "test_set": "real: test split, n=223; feature new_payee_share",
+      "baseline": 0.9654761904761905,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": null
+    },
+    {
+      "id": "leakage.actor.best_single_feature.simulated",
+      "name": "Best single feature, actor (macro-F1)",
+      "value": null,
+      "test_set": "simulated: test split, n=32",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "leakage.fraud.best_single_feature.simulated",
+      "name": "Best single feature, fraud (ROC-AUC)",
+      "value": 0.8518518518518519,
+      "test_set": "simulated: test split, n=32; feature coached_pause",
+      "baseline": 0.9111111111111111,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "leakage.actor.best_single_feature.pooled",
+      "name": "Best single feature, actor (macro-F1)",
+      "value": 0.9542087542087542,
+      "test_set": "pooled: test split, n=246; feature long_pause_share",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "pooled",
+      "n": 246,
+      "groups": 28,
+      "ci95": null
+    },
+    {
+      "id": "leakage.origin.best_single_feature.pooled",
+      "name": "Best single feature, origin (ROC-AUC)",
+      "value": 0.9977578475336323,
+      "test_set": "pooled: test split, n=255; feature hold_zero_share",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "pooled",
+      "n": 255,
+      "groups": 32,
+      "ci95": null
+    },
+    {
+      "id": "leakage.origin_human.best_single_feature.pooled",
+      "name": "Best single feature, origin human (ROC-AUC)",
+      "value": null,
+      "test_set": "pooled: test split, n=32",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "pooled",
+      "n": 32,
+      "groups": 9,
+      "ci95": null
+    },
+    {
+      "id": "leakage.origin_scripted_bot.best_single_feature.pooled",
+      "name": "Best single feature, origin scripted bot (ROC-AUC)",
+      "value": null,
+      "test_set": "pooled: test split, n=195",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "pooled",
+      "n": 195,
+      "groups": 3,
+      "ci95": null
+    },
+    {
+      "id": "leakage.origin_llm_agent.best_single_feature.pooled",
+      "name": "Best single feature, origin llm agent (ROC-AUC)",
+      "value": null,
+      "test_set": "pooled: test split, n=28",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "pooled",
+      "n": 28,
+      "groups": 20,
+      "ci95": null
+    },
+    {
+      "id": "ablation.traps.actor.macro_f1.real",
+      "name": "Without canary and paired-page traps: Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "real: test split, hard mode 0: n=214; macro-F1 needs all three classes, missing human",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 214,
+      "groups": 19,
+      "ci95": null,
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.traps.fraud.roc_auc.real",
+      "name": "Without canary and paired-page traps: Fraud ROC-AUC",
+      "value": 0.9652777777777779,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 0.9654761904761905,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        0.9549585776474769,
+        1.0
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.traps.cost.per_1000.real",
+      "name": "Without canary and paired-page traps: Cost per 1,000 sessions (Rs)",
+      "value": 107514.34977578475,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 106970.40358744396,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        78326.84680451127,
+        122138.32406142235
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.traps.actor.macro_f1.simulated",
+      "name": "Without canary and paired-page traps: Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 0: n=32; macro-F1 needs all three classes, missing scripted_bot, llm_agent",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null,
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.traps.fraud.roc_auc.simulated",
+      "name": "Without canary and paired-page traps: Fraud ROC-AUC",
+      "value": 0.9185185185185185,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 0.9111111111111111,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.7998484848484848,
+        1.0
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.traps.cost.per_1000.simulated",
+      "name": "Without canary and paired-page traps: Cost per 1,000 sessions (Rs)",
+      "value": 100150.0,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 111087.5,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        62628.3135775862,
+        130015.62499999999
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.mandate.actor.macro_f1.real",
+      "name": "Without mandate check: Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "real: test split, hard mode 0: n=214; macro-F1 needs all three classes, missing human",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 214,
+      "groups": 19,
+      "ci95": null,
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.mandate.fraud.roc_auc.real",
+      "name": "Without mandate check: Fraud ROC-AUC",
+      "value": 0.9634920634920634,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 0.9654761904761905,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        0.9526755229966085,
+        0.9920148148148148
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.mandate.cost.per_1000.real",
+      "name": "Without mandate check: Cost per 1,000 sessions (Rs)",
+      "value": 104939.46188340808,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 106970.40358744396,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        70254.41964285714,
+        115265.42906355637
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.mandate.actor.macro_f1.simulated",
+      "name": "Without mandate check: Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 0: n=32; macro-F1 needs all three classes, missing scripted_bot, llm_agent",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null,
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.mandate.fraud.roc_auc.simulated",
+      "name": "Without mandate check: Fraud ROC-AUC",
+      "value": 0.9111111111111111,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 0.9111111111111111,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.7777777777777778,
+        1.0
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.mandate.cost.per_1000.simulated",
+      "name": "Without mandate check: Cost per 1,000 sessions (Rs)",
+      "value": 107375.0,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 111087.5,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        73199.04556650246,
+        132457.47126436784
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.payee_fit.actor.macro_f1.real",
+      "name": "Without payee fit to the stated intent: Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "real: test split, hard mode 0: n=214; macro-F1 needs all three classes, missing human",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 214,
+      "groups": 19,
+      "ci95": null,
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.payee_fit.fraud.roc_auc.real",
+      "name": "Without payee fit to the stated intent: Fraud ROC-AUC",
+      "value": 0.942063492063492,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 0.9654761904761905,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        0.9189294092827005,
+        0.9666738505747127
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.payee_fit.cost.per_1000.real",
+      "name": "Without payee fit to the stated intent: Cost per 1,000 sessions (Rs)",
+      "value": 115692.37668161436,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 106970.40358744396,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        78326.84680451127,
+        133171.47708799026
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.payee_fit.actor.macro_f1.simulated",
+      "name": "Without payee fit to the stated intent: Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 0: n=32; macro-F1 needs all three classes, missing scripted_bot, llm_agent",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null,
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.payee_fit.fraud.roc_auc.simulated",
+      "name": "Without payee fit to the stated intent: Fraud ROC-AUC",
+      "value": 0.9629629629629629,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 0.9111111111111111,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.8790139296187683,
+        1.0
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.payee_fit.cost.per_1000.simulated",
+      "name": "Without payee fit to the stated intent: Cost per 1,000 sessions (Rs)",
+      "value": 127962.5,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 111087.5,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        76500.60215053764,
+        175674.2857142857
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.fingerprint.actor.macro_f1.real",
+      "name": "Without browser fingerprint: Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "real: test split, hard mode 0: n=214; macro-F1 needs all three classes, missing human",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "real",
+      "n": 214,
+      "groups": 19,
+      "ci95": null,
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.fingerprint.fraud.roc_auc.real",
+      "name": "Without browser fingerprint: Fraud ROC-AUC",
+      "value": 0.9654761904761905,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 0.9654761904761905,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        0.951148393095324,
+        1.0
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.fingerprint.cost.per_1000.real",
+      "name": "Without browser fingerprint: Cost per 1,000 sessions (Rs)",
+      "value": 106970.40358744396,
+      "test_set": "real: test split: n=223, 23 groups",
+      "baseline": 106970.40358744396,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "real",
+      "n": 223,
+      "groups": 23,
+      "ci95": [
+        78326.84680451127,
+        122137.8425857993
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.fingerprint.actor.macro_f1.simulated",
+      "name": "Without browser fingerprint: Actor macro-F1 (no hard mode)",
+      "value": null,
+      "test_set": "simulated: test split, hard mode 0: n=32; macro-F1 needs all three classes, missing scripted_bot, llm_agent",
+      "baseline": null,
+      "baseline_name": "full model",
+      "status": "not attempted",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": null,
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.fingerprint.fraud.roc_auc.simulated",
+      "name": "Without browser fingerprint: Fraud ROC-AUC",
+      "value": 0.9111111111111111,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 0.9111111111111111,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        0.7777777777777778,
+        1.0
+      ],
+      "method": "retrained"
+    },
+    {
+      "id": "ablation.fingerprint.cost.per_1000.simulated",
+      "name": "Without browser fingerprint: Cost per 1,000 sessions (Rs)",
+      "value": 111087.5,
+      "test_set": "simulated: test split: n=32, 9 groups",
+      "baseline": 111087.5,
+      "baseline_name": "full model",
+      "status": "measured",
+      "origin": "simulated",
+      "n": 32,
+      "groups": 9,
+      "ci95": [
+        74797.75862068965,
+        136324.56140350876
+      ],
+      "method": "retrained"
+    }
+  ],
+  "tables": {
+    "split_audit": {
+      "group_overlap": [],
+      "test_heldout_overlap": [
+        "agent:7API/glm-5.3-flash:U0066",
+        "bot:http-curl-ua",
+        "bot:http-httpx",
+        "bot:sel-sendkeys"
+      ],
+      "heldout_train_overlap": [
+        "agent:claude-haiku-5-5:U0032",
+        "agent:claude-haiku-5-5:U0119",
+        "bot:http-browser-ua",
+        "bot:pw-constant-linear",
+        "bot:pw-constant-teleport",
+        "bot:pw-fill-js",
+        "bot:pw-fill-teleport",
+        "bot:pw-headed-fill",
+        "bot:pw-mobile-fill",
+        "bot:pw-newheadless-constant",
+        "bot:sel-actions"
+      ],
+      "train": 773,
+      "test": 255,
+      "heldout": 264,
+      "unseen_sources": [
+        "agent:7API/deepseek-v4.1-flash-1017"
+      ],
+      "unseen_attacks": [
+        "slow_drain"
+      ]
+    },
+    "cost_matrix": {
+      "allow": [
+        1.0,
+        0.0
+      ],
+      "step_up": [
+        0.3,
+        20.0
+      ],
+      "hold": [
+        0.1,
+        150.0
+      ],
+      "block": [
+        0.0,
+        500.0
+      ]
+    },
+    "cost": {
+      "real": {
+        "allow_all": {
+          "label": "Allow all",
+          "cost_per_1000": 3024695.067264574,
+          "n": 223,
+          "fraud_allowed": 1.0,
+          "honest_agent_not_allowed": 0.0,
+          "honest_human_not_allowed": null
+        },
+        "round1_rule": {
+          "label": "Round 1 rule (new payee and over Rs 5,000: hold)",
+          "cost_per_1000": 528860.9865470852,
+          "n": 223,
+          "fraud_allowed": 0.6825396825396826,
+          "honest_agent_not_allowed": 0.04,
+          "honest_human_not_allowed": null
+        },
+        "strong_rule": {
+          "label": "Strong rule (breach or unlisted new payee: block)",
+          "cost_per_1000": 654798.2062780269,
+          "n": 223,
+          "fraud_allowed": 0.2222222222222222,
+          "honest_agent_not_allowed": 0.32,
+          "honest_human_not_allowed": null
+        },
+        "action": {
+          "label": "Warrant",
+          "cost_per_1000": 106970.40358744396,
+          "n": 223,
+          "fraud_allowed": 0.0,
+          "honest_agent_not_allowed": 0.6,
+          "honest_human_not_allowed": null
+        },
+        "beats_round1_rule": true,
+        "beats_strong_rule": true
+      },
+      "simulated": {
+        "allow_all": {
+          "label": "Allow all",
+          "cost_per_1000": 819875.0,
+          "n": 32,
+          "fraud_allowed": 1.0,
+          "honest_agent_not_allowed": null,
+          "honest_human_not_allowed": 0.0
+        },
+        "round1_rule": {
+          "label": "Round 1 rule (new payee and over Rs 5,000: hold)",
+          "cost_per_1000": 359562.5,
+          "n": 32,
+          "fraud_allowed": 0.8,
+          "honest_agent_not_allowed": null,
+          "honest_human_not_allowed": 0.2962962962962963
+        },
+        "strong_rule": {
+          "label": "Strong rule (breach or unlisted new payee: block)",
+          "cost_per_1000": 296875.0,
+          "n": 32,
+          "fraud_allowed": 0.0,
+          "honest_agent_not_allowed": null,
+          "honest_human_not_allowed": 0.7037037037037037
+        },
+        "action": {
+          "label": "Warrant",
+          "cost_per_1000": 111087.5,
+          "n": 32,
+          "fraud_allowed": 0.0,
+          "honest_agent_not_allowed": null,
+          "honest_human_not_allowed": 0.7037037037037037
+        },
+        "beats_round1_rule": true,
+        "beats_strong_rule": true
+      }
+    },
+    "friction": {
+      "real": {
+        "honest_agent": {
+          "n": 25,
+          "allow": 0.4,
+          "step_up": 0.16,
+          "hold": 0.4,
+          "block": 0.04
+        },
+        "honest_human": {
+          "n": 0,
+          "allow": null,
+          "step_up": null,
+          "hold": null,
+          "block": null
+        }
+      },
+      "simulated": {
+        "honest_agent": {
+          "n": 0,
+          "allow": null,
+          "step_up": null,
+          "hold": null,
+          "block": null
+        },
+        "honest_human": {
+          "n": 27,
+          "allow": 0.2962962962962963,
+          "step_up": 0.37037037037037035,
+          "hold": 0.18518518518518517,
+          "block": 0.14814814814814814
+        }
+      }
+    },
+    "by_origin": {
+      "volunteer": {
+        "sessions_scored": 0,
+        "test_n": 0,
+        "actor_macro_f1": null,
+        "fraud_roc_auc": null,
+        "cost_per_1000": null
+      },
+      "browser": {
+        "sessions_scored": 487,
+        "test_n": 223,
+        "actor_macro_f1": null,
+        "fraud_roc_auc": 0.9654761904761905,
+        "cost_per_1000": 106970.40358744396
+      },
+      "simulated": {
+        "sessions_scored": 32,
+        "test_n": 32,
+        "actor_macro_f1": null,
+        "fraud_roc_auc": 0.9111111111111111,
+        "cost_per_1000": 111087.5
+      }
+    },
+    "leakage": {
+      "real": {
+        "actor": {
+          "task": "actor",
+          "status": "measured",
+          "metric": "macro-F1",
+          "threshold": 0.9,
+          "warn": true,
+          "top": [
+            {
+              "feature": "long_pause_share",
+              "score": 0.969671201814059
+            },
+            {
+              "feature": "events_per_s",
+              "score": 0.9328141701023057
+            },
+            {
+              "feature": "coached_pause",
+              "score": 0.8397514440749169
+            },
+            {
+              "feature": "max_idle_s",
+              "score": 0.7616550116550116
+            },
+            {
+              "feature": "pay_position",
+              "score": 0.691006600660066
+            }
+          ],
+          "message": "WARNING: 'long_pause_share' alone scores 0.970 and nearly solves the task; check the data generator."
+        },
+        "fraud": {
+          "task": "fraud",
+          "status": "measured",
+          "metric": "ROC-AUC",
+          "threshold": 0.95,
+          "warn": false,
+          "top": [
+            {
+              "feature": "new_payee_share",
+              "score": 0.8
+            },
+            {
+              "feature": "intent_llr_min",
+              "score": 0.786359126984127
+            },
+            {
+              "feature": "intent_payee_min",
+              "score": 0.7710813492063491
+            },
+            {
+              "feature": "new_unlisted_share",
+              "score": 0.7486607142857142
+            },
+            {
+              "feature": "max_log",
+              "score": 0.7331349206349206
+            }
+          ],
+          "message": ""
+        }
+      },
+      "simulated": {
+        "actor": {
+          "task": "actor",
+          "status": "not attempted",
+          "top": [],
+          "warn": false
+        },
+        "fraud": {
+          "task": "fraud",
+          "status": "measured",
+          "metric": "ROC-AUC",
+          "threshold": 0.95,
+          "warn": false,
+          "top": [
+            {
+              "feature": "coached_pause",
+              "score": 0.8518518518518519
+            },
+            {
+              "feature": "new_unlisted_share",
+              "score": 0.7407407407407408
+            },
+            {
+              "feature": "new_payee_share",
+              "score": 0.7407407407407407
+            },
+            {
+              "feature": "intent_payee_min",
+              "score": 0.5925925925925926
+            },
+            {
+              "feature": "pay_gap_min_log",
+              "score": 0.5555555555555556
+            }
+          ],
+          "message": ""
+        }
+      },
+      "pooled": {
+        "actor": {
+          "task": "actor",
+          "status": "measured",
+          "metric": "macro-F1",
+          "threshold": 0.9,
+          "warn": true,
+          "top": [
+            {
+              "feature": "long_pause_share",
+              "score": 0.9542087542087542
+            },
+            {
+              "feature": "events_per_s",
+              "score": 0.8109913749492165
+            },
+            {
+              "feature": "coached_pause",
+              "score": 0.7252098665064987
+            },
+            {
+              "feature": "max_idle_s",
+              "score": 0.6905756834852189
+            },
+            {
+              "feature": "hold_zero_share",
+              "score": 0.6511817440912795
+            }
+          ],
+          "message": "WARNING: 'long_pause_share' alone scores 0.954 and nearly solves the task; check the data generator."
+        },
+        "origin": {
+          "task": "origin",
+          "status": "measured",
+          "metric": "ROC-AUC",
+          "threshold": 0.95,
+          "warn": true,
+          "top": [
+            {
+              "feature": "hold_zero_share",
+              "score": 0.9977578475336323
+            },
+            {
+              "feature": "mouse_jerk",
+              "score": 0.9969170403587444
+            },
+            {
+              "feature": "flight_human_z",
+              "score": 0.9943245515695067
+            },
+            {
+              "feature": "flight_burst_share",
+              "score": 0.9910313901345291
+            },
+            {
+              "feature": "long_pause_share",
+              "score": 0.9882987668161435
+            }
+          ],
+          "message": "WARNING: 'hold_zero_share' alone scores 0.998 and tells simulated sessions from real ones; check the data generator."
+        },
+        "origin_human": {
+          "task": "origin_human",
+          "status": "not attempted",
+          "top": [],
+          "warn": false
+        },
+        "origin_scripted_bot": {
+          "task": "origin_scripted_bot",
+          "status": "not attempted",
+          "top": [],
+          "warn": false
+        },
+        "origin_llm_agent": {
+          "task": "origin_llm_agent",
+          "status": "not attempted",
+          "top": [],
+          "warn": false
+        }
+      }
+    },
+    "ablations": {
+      "traps": {
+        "label": "canary and paired-page traps",
+        "method": "retrained"
+      },
+      "mandate": {
+        "label": "mandate check",
+        "method": "retrained"
+      },
+      "payee_fit": {
+        "label": "payee fit to the stated intent",
+        "method": "retrained"
+      },
+      "fingerprint": {
+        "label": "browser fingerprint",
+        "method": "retrained"
+      }
+    }
+  },
+  "notes": [],
+  "errors": [],
+  "warnings": [
+    "Held-out groups also in test (listed, neither is trained on): ['agent:7API/glm-5.3-flash:U0066', 'bot:http-curl-ua', 'bot:http-httpx', 'bot:sel-sendkeys']",
+    "Held-out groups also in train (listed, not an error): ['agent:claude-haiku-5-5:U0032', 'agent:claude-haiku-5-5:U0119', 'bot:http-browser-ua', 'bot:pw-constant-linear', 'bot:pw-constant-teleport', 'bot:pw-fill-js', 'bot:pw-fill-teleport', 'bot:pw-headed-fill', 'bot:pw-mobile-fill', 'bot:pw-newheadless-constant', 'bot:sel-actions']",
+    "Leakage (pooled, actor): WARNING: 'long_pause_share' alone scores 0.954 and nearly solves the task; check the data generator.",
+    "Leakage (pooled, origin): WARNING: 'hold_zero_share' alone scores 0.998 and tells simulated sessions from real ones; check the data generator.",
+    "Leakage (real, actor): WARNING: 'long_pause_share' alone scores 0.970 and nearly solves the task; check the data generator."
+  ]
+}

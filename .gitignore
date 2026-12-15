@@ -17,3 +17,6 @@ var/
 models/
 # private team notes
 knowledge/
+# merged dataset: the compressed copy is committed
+data/sessions.jsonl
+data/rejected*

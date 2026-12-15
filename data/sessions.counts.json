@@ -1,0 +1,47 @@
+{
+  "total": 1292,
+  "by_origin": {
+    "browser": 1142,
+    "simulated": 150
+  },
+  "by_actor": {
+    "scripted_bot": 1000,
+    "llm_agent": 142,
+    "human": 150
+  },
+  "by_fraud": {
+    "legit": 771,
+    "fraud": 521
+  },
+  "by_origin_actor_fraud": {
+    "browser/scripted_bot/legit": 536,
+    "browser/scripted_bot/fraud": 464,
+    "browser/llm_agent/legit": 104,
+    "browser/llm_agent/fraud": 38,
+    "simulated/human/legit": 131,
+    "simulated/human/fraud": 19
+  },
+  "by_attack": {
+    "none": 717,
+    "slow_drain": 238,
+    "money_mule": 138,
+    "card_testing": 134,
+    "injected_payee": 32,
+    "app_scam": 33
+  },
+  "by_hard_mode": {
+    "0": 1005,
+    "2": 52,
+    "1": 49,
+    "4": 126,
+    "3": 60
+  },
+  "heldout": 264,
+  "groups": 169,
+  "rejected": {},
+  "stripped": {},
+  "real_total": 1142,
+  "real_human": 0,
+  "meets_total_on_real_data": true,
+  "meets_human_on_real_data": false
+}
