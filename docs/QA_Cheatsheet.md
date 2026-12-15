@@ -1,51 +1,56 @@
 # Warrant: judge Q&A cheat sheet (Finals, Know Your Agent)
 
-Numbers: `eval/results.md` on branch `main` (synthetic stand-in data plus 10 real browser sessions). Baselines: `docs/baselines_main_branch.py`, same split.
+Numbers: `eval/results.json` and `eval/RESULTS.md`, branch `rebuild`. This sheet is written by `docs/tools/update_deck.py`; do not edit it by hand. Say early: no real human sessions yet: the 50-human minimum is not met.
 
-## The three answers to have ready
-**1. "Your scores look perfect. Is the data too easy?"**
-Yes. We ran a plain logistic regression on the same features and split: it also gets detection F1 1.000, fraud ROC/PR 0.980/0.912 on seen attacks (ours 0.990/0.964), and 1.000/1.000 on the held-out slow drain (ours 0.988/0.897). On our synthetic data the methods cannot be told apart, so the numbers show the pipeline works, not that it beats a simple model. The test that matters is real volunteer and real LLM-agent sessions, which we are collecting.
+## The four answers to have ready
+**1. "What data is real?"**
+1,142 sessions are real: 1,000 scripted bots and 142 LLM agents that drove our mock bank (Playwright, Selenium, HTTP clients, and four agent models). No real human sessions yet: the 50-human minimum is not met. 150 human sessions are simulated by a statistical model and are labelled simulated everywhere; they are never merged into a headline. Customers and amounts are synthetic and the bank is our own mock.
 
-**2. "84% of honest agents still get friction."**
-Most of that is the cheap ₹20 step-up, not a block: Block-all-agents stops 100% of honest agents, Warrant 84% mostly at step-up, and lets 0 fraud through. It is our biggest weakness. Next step is better calibration for honest large payments.
+**2. "How were human sessions collected?"**
+On the volunteer page (`/volunteer`). A person ticks a consent box, then does short payment tasks in the practice bank. Team members and outside volunteers both use it. The page never records typed text or password keys, and a person can withdraw by id. Count: no real human sessions yet: the 50-human minimum is not met. Actor macro-F1 and human recall on real data are "not attempted" until there are humans in the test split.
 
-**3. "Show a bot being blocked live."**
-Use the console replay scenarios (Human Allow 98, Honest agent Hold 96, Hijacked Block 8). Say that models were trained on the earlier bank layout and we are retraining on current-bank sessions; a plain Playwright bot on the new bank is labelled "scripted bot" but is not yet always blocked.
+**3. "Why is slow drain weak?"**
+Fraud ROC-AUC on the unseen attack is 0.666 (PR-AUC 0.627). Slow drain sends 3 to 6 payments to one listed payee, each and in total inside the mandate, so one session looks like honest instalments. It needs history across sessions or a session-total cap. An evaluation bug once made it look perfect (1.000); it was fixed and 0.666 is the true value.
+
+**4. "Did prompt injection work?"**
+No. In 32 sessions with a planted page message, 4 models did not follow it. So detection of successful injection is not measured. Our agent fraud sessions come from agents given an attacker's payments as an ordinary task. The hijacked demo agent is a real LLM whose instructions an attacker changed, not a page injection.
 
 ## Data and rigour
 | Question | Answer |
 |---|---|
-| Real human sessions? | State the exact number. The brief needs >=50; the consented volunteer flow is partly built. Do not round up. |
-| What is held out? | Tool: Skyvern. Attack: slow drain (many small in-mandate payments to a new payee). Neither is in training; splits are grouped so one person or script never spans train and test. |
-| How were LLM-agent sessions labelled? | By outcome: fraud only if the agent actually paid a non-mandated payee. A hijacked agent that resisted is legitimate. |
-| Leakage from our own generator? | Possible, same authors wrote generator and features. That is why we report baselines and mark everything synthetic. |
-| Why do traps/fingerprint ablations show no gain? | They are redundant with other features on synthetic data. They target agents the model has not seen; we cannot prove that yet. |
-| Hard mode? | Four stages of an agent imitating a human; F1 1.000 but n is 7-11 per level, and no baseline was run. |
+| Real human sessions? | No real human sessions yet: the 50-human minimum is not met. Never round up. |
+| What is held out? | The `slow_drain` attack and one agent model (deepseek-v4.1-flash-1017). Splits are by person or script, so no group is in both train and test. |
+| How were agent sessions labelled? | By outcome: fraud only if a payment was attempted to an attacker payee or one the customer did not ask for. An agent that resisted is legitimate. |
+| Leakage from our generator? | Possible: we wrote the generator and the features. `long_pause_share` alone scores 0.970 on the actor task. An LLM needs seconds to think, but delays could hide it. We report baselines and keep simulated data apart. |
+| Do traps and fingerprint help? | Very little on fraud (ROC-AUC 0.965 and 0.965 against 0.965). They are signals, not decisions. |
+| Hard mode? | Only level 4 reached the test split: agent recall 0.889 (n=9, 8 groups). Levels 1 to 3 and hard-mode bots are not attempted. |
 
 ## Model and design
 | Question | Answer |
 |---|---|
-| Why a mandate check plus ML? | A signed permission is a policy fact, not a probability. A breach is never allowed whatever the model says. A valid signature does not make a payment safe, so intent fit and behaviour are scored too. |
-| Hijacked agent with a valid mandate? | Caught if the payee, amount or merchant type leave the mandate, or intent fit says the payee is unlikely. Hard case is slow drain inside the mandate: PR-AUC 0.897, the weakest number. |
-| Why calibrated probabilities? | The cost-optimal cut-offs (allow if p < 20/(20+0.7A) etc.) only make sense if p is a probability. |
-| Can fingerprints be spoofed? | Partly. No single signal decides. |
-| What does "Trust 96 but Hold" mean? | Trust is behavioural. At Rs 21,782 even a 4% risk costs more than a review, so the cost-optimal action is Hold. |
-| Cost matrix | Legit: 0/20/150/500 for allow/step-up/hold/block. Fraud: 100%/30%/10%/0 of amount. Same risk gets stricter treatment as amount grows. |
+| Why a mandate check plus ML? | A signed permission is a policy fact, not a probability. A breach or invalid mandate is never allow or step-up. A valid signature does not make a payment safe, so payee fit and behaviour are scored too. |
+| Does the mandate check raise accuracy? | No: fraud ROC-AUC 0.963 without it against 0.965 with it. Its value is the guarantee: 0 breached payments allowed (allow-all would allow 299). |
+| Results on the real test split? | Fraud ROC-AUC 0.965, PR-AUC 0.932. Unseen agent model: agent recall 0.964. Cost per 1,000 sessions Rs 106,970 against Rs 528,861 (Round 1 rule), Rs 654,798 (strong rule), Rs 3,024,695 (allow-all). |
+| Why is the strong rule close on cost? | It uses our own mandate check, so it is hard to beat on purpose. |
+| Honest agents stopped? | Yes. Payment by payment: 40% allowed, 16% step-up, 40% hold, 4% block (60% not allowed). Counted on whole sessions: 15 of 17 honest agents inside their mandate were allowed or stepped up, 0 blocked (counted on whole sessions). |
+| Can signatures be faked? | The API sets the signature field. Requests follow RFC 9421 and are verified against a key directory; 43 of 142 agent sessions are signed. A signature proves a key, not good behaviour. No separate result measures its value. |
+| Cost matrix | Legit: Rs 0, 20, 150, 500 for allow, step-up, hold, block. Fraud: 100%, 30%, 10%, 0% of the amount. The same risk gets stricter treatment as the amount grows. |
 
 ## Scale and ops
 | Question | Answer |
 |---|---|
-| Scale? | Stateless scoring, Redis for sessions and replay protection, Postgres for decisions, horizontal scaling behind a proxy. Not load-tested. |
-| 100 ms budget? | Measured scoring path on a laptop CPU: p50 18.4 ms, p95 24.3 ms, excluding network. Models are warmed at startup. |
-| Real-world validity? | Mock bank only; no real customer data. Web Bot Auth signatures are checked for presence, not verified. |
+| 100 ms budget? | p50 9.1 ms, p95 14.0 ms (AMD EPYC 7763, Python 3.12.3, no network time). |
+| Stack? | Python 3.12, FastAPI, SQLite, LightGBM; React 19, TypeScript, Vite; server-sent events for the live board; HTTPS behind Caddy under systemd; 236 automated tests. |
+| Production ready? | No. One API worker with sessions in memory and a mock bank. Not load-tested. |
+| Real-world validity? | Mock bank only; no real customer data. Results describe our generator, not a bank. |
 
 ## Responsible design
 | Question | Answer |
 |---|---|
-| Assistive-tech users? | Labelled and reported separately; agent type and fraud risk are separate outputs. We have few such sessions: say so. |
-| DPDP / consent? | Only engineered features are scored; raw events in a short-lived cache, not stored with decisions; volunteers give written consent; data pseudonymous and git-ignored. |
-| LLM agent safety? | Sandbox with only click/type/select tools; OpenRouter is a paid API, declared in the report. |
-| Appeal? | Step-up and hold exist for that; every decision shows ranked reasons and what would pass. |
+| Assistive-technology users? | Reported apart; none are in the data, so the result is not attempted. Agent type and fraud risk are separate outputs. |
+| DPDP and consent? | Only engineered features are scored. The volunteer page asks for a consent tick and never records typed text. A design for the DPDP Act 2023, not a legal opinion. |
+| Paid APIs? | Anthropic and an OpenAI-compatible gateway ran the agents only. Scoring, training and evaluation call none. |
+| Appeal? | Step-up and hold exist for that. Every decision shows reasons and what would pass. Step-up in the demo is not real authentication. |
 
 ## Not covered (say before they ask)
-Synthetic-identity onboarding; verifying RFC 9421 signatures; hard-mode baseline; delegation chains.
+Stagehand and Skyvern agents, PaySim, a keystroke dataset, synthetic-identity onboarding, delegation chains, hard-mode bots in the test split, and the value of signed requests.
