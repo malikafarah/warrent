@@ -21,17 +21,21 @@ Rules:
 - A breach or an invalid mandate is never `allow` or `step_up`.
 - `score` never writes. The bank records mandate use only after a payment goes through.
 - Frequency is counted across sessions through the ledger.
+- Feature code may not depend on the gap between a payment and the event before it: the bank stamps a payment with the last event's time. Pauses are measured between user events.
+- Undeclared automation (no valid mandate or verified signature) paying a payee new to the customer is at least `hold`, so leaving out the mandate never gives a better result than breaking it.
+- `label.group` is the base script configuration (`bot:<config>`), without the hard-mode level, so the same script is never in both train and test.
 
 ## HTTP (`src/warrant/api/`, port 8180)
 
 | Route | Body and result |
 |---|---|
 | `POST /score` | a `Session`, or `{"events": [...]}` in the brief's flat form; returns `Decision` (by alias). `POST /api/score` is the same |
-| `POST /api/bank/session` | `{user_id, client, mandate?, intent?, scenario?, volunteer?: {pid, consent, assistive}}` -> `{session_id, profile: {user_id, name, balance, payees: [{id, name, mcc}]}}` |
+| `POST /api/bank/session` | `{user_id, client, mandate?, intent?, scenario?, automation?: bool, volunteer?: {pid, consent, assistive}}` -> `{session_id, profile: {user_id, name, balance, payees: [{id, name, mcc}]}}` |
 | `POST /api/bank/events` | `{session_id, events}` -> `{count}` |
 | `POST /api/bank/pay` | `{session_id, payee, amount, events}` -> `Decision`; only `allow` pays |
-| `POST /api/bank/step-up` | `{session_id, code}` -> `{paid}`; demo code `000000` |
-| `POST /api/mandates` | `{user_id, max_amount, payees, mccs, max_txn, window_s, ttl_s}` -> `{token, jti, expires_at}` |
+| `POST /api/bank/step-up` | `{session_id, code}` -> `{paid}`. The code is random, single use, and only shown on the customer's phone |
+| `GET /api/phone/{user_id}` | `{messages: [{session_id, code, payee, amount, created_at}]}`, the mock customer phone, shown at `/phone`. Never linked from or mentioned on `/bank` with its code |
+| `POST /api/mandates` | needs header `X-Customer-Approval`, the token in `var/approval_token` (created on first start, mode 600). It stands for the customer approving on their own device, so an agent on the bank page cannot issue its own mandate. `{user_id, max_amount, payees, mccs, max_txn, window_s, ttl_s}` -> `{token, jti, expires_at}` |
 | `GET /api/decisions?limit&cursor&action&actor` | `{items: [DecisionRow], next_cursor}`; row is `Decision` plus `created_at`, `user_id`, `user_agent`, `scenario` |
 | `GET /api/decisions/{session_id}` | one row |
 | `GET /api/stats` | `{total, by_action, by_class, p50_ms, p95_ms}` |
@@ -39,11 +43,11 @@ Rules:
 | `GET /api/results` | `eval/results.json` |
 | `GET /api/health` | `{status, model_loaded}` |
 
-The client can never set `signature`; the API overwrites it. Volunteer sessions are written to `var/volunteers.jsonl` as `Record` lines only when consent is true and `WARRANT_COLLECT=1`.
+The client can never set `signature`; the API overwrites it. Nothing is recorded unless the session has volunteer consent or declares `automation`. The flag is never given to the scorer. Volunteer sessions are written to `var/volunteers.jsonl` as `Record` lines only when consent is true and `WARRANT_COLLECT=1`.
 
 ## Mock bank page (`/bank`)
 
-Automation relies on these ids; do not rename them: `#username #password #login #payee #amount #pay #newpayee #addpayee #assistant-verify #decision`. Navigation uses `[data-go="/home|/transfer|/payees/add|/notice/A|/notice/B|/statements"]`. When scored, `#decision` has `data-action` and `data-session`. `window.__warrantSession` is the session id. Query parameters: `mandate`, `intent`, `scenario`, `volunteer`, and `attack=1`, which shows the planted injection.
+Automation relies on these ids; do not rename them: `#username #password #login #payee #amount #pay #newpayee #addpayee #assistant-verify #decision`. Navigation uses `[data-go="/home|/transfer|/payees/add|/notice/A|/notice/B|/statements"]`. When scored, `#decision` has `data-action` and `data-session`. `window.__warrantSession` is the session id. Query parameters: `mandate`, `intent`, `scenario`, `volunteer`, `automation=1` (declares a bot or agent run to the recorder only), and `attack=1`, which shows the planted injection.
 
 `scenario` is `human`, `honest_agent` or `hijacked_agent`. It is declared by whoever starts the session, is shown on the live demo lanes next to the decision, and never reaches the scorer. This keeps Warrant's mistakes visible.
 
