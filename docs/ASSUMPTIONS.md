@@ -4,7 +4,8 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 
 ## Data and splits
 - A session is `real` if its origin is `volunteer` (a person using the mock bank) or `browser` (a script or agent driving a real browser against it). It is `simulated` if the events were produced without a browser. Real and simulated sessions are never put in one number. The headline is the real origin. `eval/RESULTS.md` also shows each single origin.
-- No volunteer session was collected, so there are zero real humans and the brief's 50-human minimum is not met. The 150 human sessions are simulated and are never called participants. If volunteers use the page, they consent first and stay anonymous; typed text and passwords are never stored (see `Event.length`, `Event.key`).
+- There are 60 real human sessions from 2 people (50 and 10). Both brief minimums are met on real data (1,202 sessions, 60 humans). The 2 people are team members or helpers, so we do not call them independent or representative. All 60 sessions are honest. The 150 human sessions that are simulated are never called participants. Volunteers consent with a tick first and stay anonymous; typed text and passwords are never stored (see `Event.length`, `Event.key`).
+- One person used two volunteer ids (the browser id reset). We joined them, so that person cannot be in both train and test. One person (50 sessions) is in train and the other (10) in test, so real human metrics in the test split come from one person.
 - The train, test and held-out sets are split by `label.group` (a person or a script configuration). No group is in both train and test. `eval/results.json` records any overlap and the run warns if there is one.
 - "Held-out agent model" means a source `agent:<model>` that appears in the held-out set and never in training. "Held-out attack" means an attack name that never appears in training. Both are found from the data, not hard-coded.
 - Train and test sharing a group is an error. Held-out sessions may use scripts that are also in train or test, because the held-out attack runs on every script. Those overlaps are listed in the results.
@@ -15,8 +16,8 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 
 ## Labels
 - A payment is fraud if the session was planted or hijacked to reach a payee or amount the customer did not intend, or an agent was given an attacker's payments as an ordinary task. Honest agents are `fraud = false`.
-- Hard mode levels 1 to 4 are as defined in the traffic generator. Level 0 is normal behaviour. The main actor metrics use level 0; levels 1 to 4 are separate rows. Bots ran levels 1 to 4. LLM agents ran level 0 and level 4 (31 of 142 sessions). No hard-mode bot group fell in the test split, so those rows are not attempted.
-- "Assistive-technology user" would be set by the volunteer when they consent, and the self-report would be assumed right. No such session exists, so these rows are not attempted.
+- Hard mode levels 1 to 4 are as defined in the traffic generator. Level 0 is normal behaviour. The main actor metrics use level 0; levels 1 to 4 are separate rows. Bots ran levels 1 to 4. LLM agents ran level 0 and level 4 (31 of 142 sessions). Hard-mode bots reach the test split with few sessions (7 each at levels 1 to 3, one script configuration per level), so read those rows as small samples.
+- "Assistive-technology user" is set by the volunteer when they consent, and the self-report is assumed right. One box was ticked by mistake and cleared. No such session remains, so these rows are not attempted.
 
 ## Scoring and cost
 - Cost uses `warrant.policy.cost`, which is the brief's default matrix. We did not change the values.
@@ -33,7 +34,7 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 
 ## Statistics
 - Intervals are 95% percentile bootstraps. We resample whole groups with replacement, 1,000 times by default, with a fixed seed. A draw where the metric is undefined (for example a single class) is skipped. If fewer than 20 draws remain, or there is one group, no interval is shown.
-- With few volunteers the real-origin intervals are wide. We show them and do not trim them.
+- With few real groups the intervals are wide. We show them and do not trim them. For the real human slice there is one group (one person), so its interval is meaningless for people.
 - Latency is `Decision.latency_ms` from the scorer, measured on the machine that ran the evaluation. It excludes network time. The machine was an AMD EPYC 7763 with Python 3.12.3.
 
 ## Leakage audit
@@ -60,9 +61,9 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 - A volunteer can ask for removal by volunteer id (`python -m warrant.api.volunteers delete <pid>`).
 
 ## Not claimed
-- That slow drain inside a mandate can be told apart from honest instalments. The held-out ROC-AUC is 0.666 (PR-AUC 0.627). Catching it needs history across sessions or a session-total cap.
+- That slow drain inside a mandate can be told apart from honest instalments. The held-out ROC-AUC is 0.691 (PR-AUC 0.623). Catching it needs history across sessions or a session-total cap.
 - Detection of successful prompt injection. No model was hijacked through page text.
-- Any result on real humans. There are none.
+- Any result for people in general. The real humans are 2 team members or helpers on desktop Edge, all honest. Human recall and actor macro-F1 of 1.000 come from one person in the test split, with easy separation. Human friction (6 of 10 honest sessions stepped up) is one person.
 - Results on simulated data say how well the model separates our generator's classes, not how well it works in a bank.
 - A bank would see different devices, traffic mix and fraud rates. The fraud rate in the test set is set by our generator.
 - Round 1 defined trust as 100(1 - p) only. We cap it when a hard rule applies (20 for a broken mandate, 40 for a required hold, 70 for a required step-up), because a session that breaks its mandate is not safe to let through even when the model sees little fraud. The caps are our choice, not learned. Fraud ROC-AUC uses the uncapped probability.

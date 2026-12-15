@@ -6,9 +6,9 @@ Built for Problem 2, Know Your Agent, at the Perfios x IIT Bombay Techfest hacka
 
 Team: teamPrivateKey(4), TM-90D93BBC28E (Rakesh, Pranjal Kumar, Malika Farah). Live demo: https://warrent.ml.run (password protected).
 
-Status: this is the `rebuild` branch. The dataset (`data/sessions.jsonl.gz`) and result files (`eval/results.json`, `eval/RESULTS.md`) are committed. The trained models are not: `gunzip -k data/sessions.jsonl.gz && make train` rebuilds them.
+Status: the dataset (`data/sessions.jsonl.gz`) and result files (`eval/results.json`, `eval/RESULTS.md`) are committed. The trained models are not: `gunzip -k data/sessions.jsonl.gz && make train` rebuilds them.
 
-**No real human sessions were collected.** The brief's 50-human minimum is not met. The 1,142 real sessions are 1,000 scripted bots and 142 LLM agents. The 150 human sessions are simulated by a statistical model and are labelled simulated everywhere. Real macro-F1 and human recall are "not attempted". The volunteer page is built and ready.
+**The real human data is 60 sessions from 2 people.** Both brief minimums are met on real data: 1,202 real sessions (1,000 scripted bots, 142 LLM agents, 60 humans) and 60 humans. The 60 were collected on our volunteer page after a consent tick. The 2 people are team members or helpers, not independent or representative. One person (50 sessions) is in train and the other (10 sessions) is in test, so human recall is measured on one person never seen in training. All 60 sessions are honest; there is no real coached or scammed human. The 150 simulated humans are separate and never merged into a headline. Total 1,352 sessions.
 
 Stagehand, Skyvern, PaySim, a keystroke dataset, synthetic onboarding and safe delegation are not built. Selenium is built. See the report, section 7, for the full list.
 
@@ -44,7 +44,7 @@ Numbers come from `eval/results.json` and `eval/RESULTS.md`, written by `make ev
 
 1. Start the bank so it records sessions (same machine as `var/`):
    `WARRANT_COLLECT=1 uv run uvicorn warrant.api.main:app --port 8180`
-2. Volunteers use `/volunteer`. Their sessions go to `var/volunteers.jsonl` only if they consent. None were collected for the submitted data.
+2. Volunteers use `/volunteer`. Their sessions go to `var/volunteers.jsonl` only if they consent. The submitted data holds 60 sessions from 2 people.
 3. Scripted bots (free): `uv run python -m traffic.collect --n 1000 --seed 1 --concurrency 4`
 4. LLM agents (paid, hard cost cap): `uv run python -m traffic.collect --n 0 --seed 2 --agent-model <provider:id> --agent-n 40 --max-cost <$> --price-in <$/Mtok> --price-out <$/Mtok>`. Providers are `anthropic` and `gateway` (OpenAI-compatible). Set `AGENT_HELDOUT_MODEL` for the unseen model. Check the cost first with `uv run python -m traffic.agents --model <provider:id> --dry-run --price-in .. --price-out ..`.
 5. Optional simulated humans, reported apart: `uv run python -m traffic.simulate --n 300 --seed 3`
@@ -69,13 +69,13 @@ Tests and lint: `make test` (ruff, pytest, web typecheck and tests). Tests use a
 
 ## Limits
 
-- No real human data: 0 volunteer sessions, so the 50-human minimum is not met. Simulated humans are never merged into a headline.
-- Slow drain inside a mandate looks like honest instalments. Fraud ROC-AUC on this unseen attack is 0.666.
+- Real human data is 60 sessions from 2 people, both on desktop Edge, no phones. The test split has 10 sessions from one person, so human recall 1.000 and actor macro-F1 1.000 (n=199, 20 groups) rest on one unseen person and are not a claim for people in general. Its interval is not meaningful for people. Needs more people. Simulated humans are never merged into a headline.
+- Slow drain inside a mandate looks like honest instalments. Fraud ROC-AUC on this unseen attack is 0.691.
 - No model followed a planted page message (32 sessions, 4 models), so we cannot claim measured detection of successful prompt injection.
-- Warrant's caution costs honest agents: 60% of honest agents in the real test split are not allowed.
-- Agent sessions come from our own page and prompts, so results describe our generator, not a bank.
+- Warrant's caution costs honest agents and people: 56% of honest agents and 60% of honest human sessions (6 of 10, one person) in the real test split are not allowed. The Round 1 rule stops 10% of honest humans and the strong rule 20%.
+- Bot and agent sessions come from our own page and prompts, and the humans are 2 people on our mock bank, so results describe our generator, not a bank.
 - Anthropic and an OpenAI-compatible gateway are paid or closed APIs, used only to generate agent sessions. Scoring, training and evaluation do not call them.
 - Step-up codes are random and shown on a mock phone page (`/phone`), which has no login. It is not real authentication.
 - 43 of 142 agent sessions carry signed requests (RFC 9421). No separate result measures what signatures add.
 - PaySim is not used; customers and payment history are synthetic.
-- Headline numbers (real test split): fraud ROC-AUC 0.965, cost Rs 106,970 per 1,000 sessions against Rs 528,861 for the Round 1 rule, latency p50 9.1 ms. See `eval/RESULTS.md`.
+- Headline numbers (real test split): fraud ROC-AUC 0.963, cost Rs 108,951 per 1,000 sessions against Rs 495,183 for the Round 1 rule, latency p50 7.7 ms. See `eval/RESULTS.md`.

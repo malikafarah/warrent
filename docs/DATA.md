@@ -4,9 +4,9 @@ Code: `traffic/`. Output: `data/sessions.jsonl` (one `Record` per line). The col
 
 ## Counts (`data/sessions.counts.json`)
 
-1,292 sessions in 169 groups: 1,142 real (browser) and 150 simulated. Real: 1,000 scripted bot (464 fraud) and 142 LLM agent (38 fraud). Simulated: 150 human (19 fraud). Split: train 773, test 255, held-out 264. Attacks: `slow_drain` 238, `money_mule` 138, `card_testing` 134, `app_scam` 33, `injected_payee` 32.
+1,352 sessions in 171 groups: 1,202 real (60 volunteer, 1,142 browser) and 150 simulated. Real: 60 human (0 fraud), 1,000 scripted bot (464 fraud) and 142 LLM agent (38 fraud). Simulated: 150 human (19 fraud). Split: train 820, test 268, held-out 264. Attacks: `slow_drain` 238, `money_mule` 138, `card_testing` 134, `app_scam` 33, `injected_payee` 32.
 
-**Real humans: 0.** No volunteer session was collected, so the brief's minimum of 50 humans is not met. The 150 simulated humans come from a statistical model, are labelled simulated everywhere and are never called participants. The volunteer page exists and is ready. The 1,000-session minimum is met on real data (1,142).
+**Real humans: 60 sessions from 2 people** (50 and 10), collected on the volunteer page after a consent tick. Both minimums are met on real data: 1,202 sessions (minimum 1,000) and 60 humans (minimum 50). The 2 people are team members or helpers, not independent or representative. Both used a desktop Edge browser, no phones. All 60 are honest, so there is no real coached or scammed human. The 50-session person is in train and the 10-session person is in test, so human results in the test split come from one person never seen in training. One person used two volunteer ids (the browser id reset); the ids were joined so the same person cannot be in both train and test. An assistive-technology box was ticked by mistake and cleared, so assistive-technology results are not attempted. The 150 simulated humans come from a statistical model, are labelled simulated everywhere and are never called participants.
 
 ## Principle
 
@@ -18,7 +18,7 @@ Mandates are issued with the `X-Customer-Approval` header read from `var/approva
 
 | origin | actor | made by | counts toward the brief's minimums |
 |---|---|---|---|
-| `volunteer` | human | consenting people on `/bank`, `var/volunteers.jsonl` (none collected) | yes |
+| `volunteer` | human | consenting people on `/bank`, `var/volunteers.jsonl` (60 sessions, 2 people) | yes |
 | `browser` | scripted_bot, llm_agent | `traffic.bots`, `traffic.agents`, `traffic.browseruse` | yes |
 | `simulated` | human only | `traffic.simulate` | no, reported separately |
 
@@ -99,10 +99,11 @@ Runs are resumable. The spend ledger is `<out>.spend.json`; delete it to reset t
 
 ## Not done
 
-- Real human sessions: none collected. Simulated humans cannot stand in for the 50-human minimum.
+- More people: the human data is 2 people, one in test. Simulated humans cannot stand in for real ones.
+- Real coached or scammed humans, phones and assistive-technology users: none collected.
 - Stagehand and Skyvern are not integrated; browser-use is import-checked only and cannot be capped per call.
 - Synthetic identity onboarding, PaySim, a keystroke-timing dataset and safe delegation are not built or used.
-- Hard-mode bots were run, but no hard-mode bot group fell in the test split.
+- Hard-mode bots reach the test split, but with few sessions (7 each at levels 1 to 3, one script configuration per level).
 - A screenshot-only agent view is not implemented.
 - Live LLM runs were done (see Executors). Prompt injection through page text did not hijack any of the four models.
 

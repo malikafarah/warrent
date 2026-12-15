@@ -36,7 +36,7 @@ QA_OUT = ROOT / "docs" / "QA_Cheatsheet.md"
 HUMAN_MINIMUM = 50
 TEST_COUNT = 236  # automated tests (pytest and web tests)
 HONEST_INSIDE_TOTAL = 17  # honest agents inside their mandate, counted on whole sessions
-HONEST_INSIDE_OK = 15  # of those: allowed or stepped up
+HONEST_INSIDE_OK = 16  # of those: allowed or stepped up
 HONEST_INSIDE_BLOCKED = 0
 INJECTION_SESSIONS_FOLLOWED = 0  # sessions where a model followed a planted page message
 INJECTION_MODELS = 4
@@ -147,7 +147,8 @@ def human_sentence() -> str:
     if n == 0:
         return f"No real human sessions yet: the {HUMAN_MINIMUM}-human minimum is not met"
     met = "the 50-human minimum is met" if n >= HUMAN_MINIMUM else f"the {HUMAN_MINIMUM}-human minimum is not met"
-    return f"{n} human sessions from {D['volunteer_groups']} people; {met}"
+    return (f"{n} human sessions from {D['volunteer_groups']} people; {met}, but one person is in train and one in test, "
+            "so human results come from one unseen person")
 
 
 def human_short() -> str:
@@ -172,11 +173,14 @@ ROUND1 = COST["round1_rule"]["cost_per_1000"]
 STRONG = COST["strong_rule"]["cost_per_1000"]
 WARRANT = COST["action"]["cost_per_1000"]
 NOT_ALLOWED = COST["action"]["honest_agent_not_allowed"]
+H_NOT_ALLOWED = COST["action"]["honest_human_not_allowed"]
+H_R1 = COST["round1_rule"]["honest_human_not_allowed"]
+H_STRONG = COST["strong_rule"]["honest_human_not_allowed"]
 R1_NOT_ALLOWED = COST["round1_rule"]["honest_agent_not_allowed"]
 STRONG_NOT_ALLOWED = COST["strong_rule"]["honest_agent_not_allowed"]
 INSIDE_LINE = (
     f"{HONEST_INSIDE_OK} of {HONEST_INSIDE_TOTAL} honest agents inside their mandate were allowed or "
-    f"stepped up, {HONEST_INSIDE_BLOCKED} blocked (counted on whole sessions)"
+    f"stepped up, {HONEST_INSIDE_BLOCKED} blocked"
 )
 SIGNED_LINE = f"{SIGNED_AGENT_SESSIONS} of {N_AGENTS} agent sessions are signed (RFC 9421, verified)"
 INJECTION_LINE = (
@@ -194,6 +198,11 @@ ABL = {
     k: (val(f"ablation.{k}.fraud.roc_auc.real"), val(f"ablation.{k}.cost.per_1000.real", "Rs {:,.0f}"))
     for k in ("traps", "mandate", "payee_fit", "fingerprint")
 }
+BOT_HARD_LOW = " / ".join(
+    f"{round(metric(f'actor.recall.scripted_bot.hard{i}.real')['value'] * metric(f'actor.recall.scripted_bot.hard{i}.real')['n'])}"
+    f" of {metric(f'actor.recall.scripted_bot.hard{i}.real')['n']}"
+    for i in (1, 2, 3)
+)
 FULL_ROC = val("fraud.roc_auc.real")
 FULL_COST = rs_val("cost.per_1000.real")
 
@@ -433,9 +442,8 @@ def build_deck(src: Path) -> Deck:
     d.cell(6, t, 6, 1, "Not built.", "Not built: the bank has no sign-up screen.")
     d.one(6, "Text 1",
           "Hard mode: four stages of an agent imitating a human (random pauses, curved mouse paths, sampled typing, then all three), reported separately.",
-          f"Hard mode: four cumulative stages of imitating a person (random pauses, curved mouse paths, human-like typing, "
-          f"a normal-looking client). Scripts ran levels 1 to 4; {AGENT_HARD4_SESSIONS} agent sessions ran level 4. "
-          f"Only level 4 reached the test split ({n_groups('actor.recall.llm_agent.hard4.real')}).")
+          f"Hard mode: four cumulative stages of imitating a person. Scripts ran levels 1 to 4; "
+          f"{AGENT_HARD4_SESSIONS} agent sessions ran level 4. All levels reach the test split, with few sessions.")
     d.note(6, "Scenario note", (
         "Scenario note, required by the brief. We built five attack types plus four levels of imitating a person. "
         f"Page injection was tried in {N_INJ} sessions: no model followed it, so those sessions are legitimate and "
@@ -485,12 +493,13 @@ def build_deck(src: Path) -> Deck:
     d.one(8, "Text 14", "100%", pct_val("reasons.share.real"))
     d.one(8, "Text 17",
           "Measured on our synthetic stand-in test set plus 10 real browser sessions. Read these as an upper bound until volunteer data is in.",
-          f"{human_sentence()}. {SIM_HUMANS} simulated humans are shown apart and never merged. Numbers are on our own "
-          f"generated data ({REAL_TOTAL:,} real bot and agent sessions), not a bank.")
+          f"{C['real_human']} sessions from {D['volunteer_groups']} people (one in test), so human recall is 10 of 10 from one person; "
+          f"actor macro-F1 {val('actor.macro_f1.real')} has n={metric('actor.macro_f1.real')['n']}. Read with caution. "
+          f"{SIM_HUMANS} simulated humans are apart. Our own data ({REAL_TOTAL:,} real sessions), not a bank.")
     d.note(8, "Headline results", (
-        "Headline results. Be upfront: " + human_sentence() + ". The real sessions are "
-        f"{N_BOTS:,} scripted bots and {N_AGENTS} LLM agents from our own page and prompts, so these results describe "
-        f"our generator, not a bank. Cost per 1,000 sessions is {rs(WARRANT)} against {rs(ALLOW_ALL)} if everything is "
+        "Headline results. Be upfront: " + human_sentence() + ". The 2 people are team members or helpers and all "
+        f"their sessions are honest. The other real sessions are {N_BOTS:,} scripted bots and {N_AGENTS} LLM agents from our "
+        f"own page and prompts, so these results describe our generator, not a bank. Cost per 1,000 sessions is {rs(WARRANT)} against {rs(ALLOW_ALL)} if everything is "
         f"allowed. Latency is p50 {metric('latency.p50_ms.real')['value']:.1f} ms, p95 "
         f"{metric('latency.p95_ms.real')['value']:.1f} ms ({LATENCY_NOTE}). Breached payments allowed: "
         f"{metric('mandate.breaches_allowed.real')['value']:.0f}."))
@@ -499,17 +508,17 @@ def build_deck(src: Path) -> Deck:
     s = "results summary table"
     d.add_row_like_last(9, s, 8)
     h4 = metric("actor.recall.llm_agent.hard4.real")
-    hard_low = collapse([val(f"actor.macro_f1.hard{i}.real") for i in (1, 2, 3)])
     rows = [
         ("Actor macro-F1 and recall (human / bot / agent)",
          (f"macro-F1 {val('actor.macro_f1.real')}; recall {val('actor.recall.human.real')} / "
          f"{val('actor.recall.scripted_bot.real')} / {val('actor.recall.llm_agent.real')}"),
-         f"Real test, n={metric('actor.recall.llm_agent.real')['n']}",
+         f"Real test, {n_groups('actor.macro_f1.real')}",
          f"Webdriver rule recall: bot {base('actor.recall.scripted_bot.real')}, agent {base('actor.recall.llm_agent.real')}"),
         ("Hard mode, reported separately",
-         f"Levels 1 to 3: {hard_low}; level 4 agent recall {val('actor.recall.llm_agent.hard4.real')}",
-         f"Real test, level 4: n={h4['n']}",
-         f"Webdriver rule {base('actor.recall.llm_agent.hard4.real')}"),
+         (f"Bot recall levels 1 to 3: {BOT_HARD_LOW}; level 4: bot {val('actor.recall.scripted_bot.hard4.real')}, "
+          f"agent {val('actor.recall.llm_agent.hard4.real')}"),
+         f"Real test, n=7 per level 1 to 3; level 4 n={h4['n']}",
+         f"Webdriver rule: level 4 agent {base('actor.recall.llm_agent.hard4.real')}"),
         ("Fraud ROC-AUC / PR-AUC",
          f"{val('fraud.roc_auc.real')} / {val('fraud.pr_auc.real')}",
          f"Real test, n={metric('fraud.roc_auc.real')['n']}",
@@ -529,8 +538,8 @@ def build_deck(src: Path) -> Deck:
          f"{val('latency.p50_ms.real', '{:.1f}')} ms / {val('latency.p95_ms.real', '{:.1f}')} ms",
          f"Scoring path, n={metric('latency.p50_ms.real')['n']}", "Budget 100 ms"),
         ("Decisions with reason codes", pct_val("reasons.share.real"), "All scored sessions", "Target 100%"),
-        ("Real human sessions", human_short().capitalize() if C["real_human"] == 0 else human_short(),
-         f"{REAL_TOTAL:,} real sessions in all", f"Brief minimum {HUMAN_MINIMUM}"),
+        ("Real human sessions", human_short().capitalize(),
+         "One person in test", f"Brief minimum {HUMAN_MINIMUM}: met"),
     ]
     old = [
         ("Macro-F1 and per-class recall (human / bot / agent)", "F1 1.000; recall 1.00 / 1.00 / 1.00",
@@ -554,8 +563,9 @@ def build_deck(src: Path) -> Deck:
     d.shape(9, "Text 1").top = 6035040
     d.note(9, "Results summary table", (
         "Results summary, one row per success metric, in the brief's format. Anything not attempted is printed as "
-        "not attempted: no humans in the real test split means macro-F1 and human recall cannot be computed. Hard mode: "
-        "only level 4 reached the test split, and it holds agents only. Unseen model and unseen attack are held out of "
+        "not attempted. Actor macro-F1 and human recall are measured, but the 10 test humans are one person and the "
+        "classes separate easily, so say it with caution. Hard mode: all four levels reach the test split with few "
+        "sessions; no human is in those slices, so macro-F1 is not attempted. Unseen model and unseen attack are held out of "
         f"training. Slow drain is weak ({SLOW_AUC} ROC-AUC): it stays inside the mandate to a listed payee and looks like "
         "honest instalments. The strong rule baseline uses our own mandate check, so it is hard to beat on purpose. "
         f"{human_sentence()}."))
@@ -579,13 +589,15 @@ def build_deck(src: Path) -> Deck:
            [(f"{1 - WARRANT / ALLOW_ALL:.1%} lower than allow-all, {1 - WARRANT / ROUND1:.0%} lower than the Round 1 rule and "
             f"{1 - WARRANT / STRONG:.0%} lower than the strong rule."),
             (f"The price: Warrant does not allow {pct(NOT_ALLOWED)} of honest agents ({FRICTION_LINE}). The Round 1 rule "
-            f"stops {pct(R1_NOT_ALLOWED)}, the strong rule {pct(STRONG_NOT_ALLOWED)}."),
-            f"Counted on whole sessions: {INSIDE_LINE}."])
+            f"stops {pct(R1_NOT_ALLOWED)}, the strong rule {pct(STRONG_NOT_ALLOWED)}. Honest humans (one person): "
+             f"{pct(H_NOT_ALLOWED)}, against {pct(H_R1)} and {pct(H_STRONG)}."),
+            f"{INSIDE_LINE[0].upper()}{INSIDE_LINE[1:]}, counted on whole sessions."])
     d.note(10, "Cost", (
         f"Cost. Warrant costs {rs(WARRANT)} per 1,000 sessions on the real test split, against {rs(ROUND1)} for the Round "
         f"1 rule, {rs(STRONG)} for the strong rule and {rs(ALLOW_ALL)} for allow-all. The caution has a price: "
         f"{pct(NOT_ALLOWED)} of honest agents are not allowed in the payment-by-payment replay ({FRICTION_LINE}). "
-        f"Counted on whole sessions, {INSIDE_LINE}. The strong rule uses our own mandate check, so it is hard to beat "
+        f"Honest humans (10 sessions, one person): {pct(H_NOT_ALLOWED)} not allowed, against {pct(H_R1)} and {pct(H_STRONG)}; "
+        f"friction is the weak point. Counted on whole sessions, {INSIDE_LINE}. The strong rule uses our own mandate check, so it is hard to beat "
         "on purpose. Fraud allowed through is 0.0% in the replay."))
 
     # ---- 11 ablations ----
@@ -607,8 +619,10 @@ def build_deck(src: Path) -> Deck:
     d.cell(11, a, 5, 3, "No measurable gain here", "No change in fraud")
     d.one(11, "Text 3",
           "The mandate check and payee fit carry the fraud model. Traps and fingerprints add nothing measurable on our synthetic data, so we keep them as signals for agents the model has not seen and will re-test on real runs.",
-          "Payee fit helps. The mandate check does not raise AUC or cut cost, because the model already catches these "
-          "sessions; its value is the guarantee of 0 breached payments allowed. Traps and fingerprint change little.")
+          "Payee fit helps. The mandate check does not raise AUC, because the model already catches these "
+          "sessions (cost is slightly lower without it); its value is the guarantee of 0 breached payments allowed. Traps and "
+          "fingerprint change fraud little; without the fingerprint actor macro-F1 is "
+          f"{val('ablation.fingerprint.actor.macro_f1.real')}.")
     d.one(11, "Text 4", "Ablations retrain only the fraud model, using the same split.",
           f"Real test split, each row retrained without that part. Leakage check: long_pause_share alone scores {LEAK_ACTOR} "
           "on the actor task (an LLM needs seconds to think; delays could hide it).")
@@ -616,7 +630,8 @@ def build_deck(src: Path) -> Deck:
         "Ablations, required by the brief. All four were retrained on the train split. Payee fit helps: AUC is lower "
         "and cost higher without it. The mandate check does not raise fraud AUC or lower cost on this data; its value is "
         "the guarantee that no breached payment is allowed. Traps and fingerprint change fraud results very little; "
-        "the fingerprint feeds the actor model, whose human-class metrics are not attempted. Leakage audit: "
+        "without the fingerprint actor macro-F1 falls to "
+        f"{val('ablation.fingerprint.actor.macro_f1.real')}. Leakage audit: "
         f"long_pause_share alone scores {LEAK_ACTOR} on the actor task. That separates agents from scripts by itself. "
         "The gap is real, but an attacker could add delays and a faster model would shrink it."))
 
@@ -690,7 +705,7 @@ def build_deck(src: Path) -> Deck:
             "Sessions come from our own page and prompts, so scores describe our generator, not a bank.",
             INJECTION_LINE + ".",
             f"Slow drain is weak (ROC-AUC {SLOW_AUC}): it looks like honest instalments.",
-            f"{pct(NOT_ALLOWED)} of honest agents are not allowed in the replay.",
+            f"{pct(NOT_ALLOWED)} of honest agents and {pct(H_NOT_ALLOWED)} of honest human sessions are not allowed in the replay.",
             "Stagehand, Skyvern, PaySim and synthetic onboarding are not built."])
     d.text(14, "Text 6",
            ["Collect at least 50 consenting volunteers, including screen-reader and voice-control users, and report them separately.",
@@ -698,11 +713,11 @@ def build_deck(src: Path) -> Deck:
             "Re-report every number and baseline on real sessions.",
             "Verify RFC 9421 signatures; improve calibration for honest large payments.",
             "Stretch: delegation chains whose permissions only shrink."],
-           [f"Collect {HUMAN_MINIMUM} or more consenting humans, including assistive-technology users, and report them apart.",
+           ["Collect more people (the main gap): independent, on phones and assistive technology, and coached cases; report them apart.",
             "Retrain on them and re-report every number and baseline.",
             "Catch slow drain with history across sessions or a session-total cap.",
             f"Measure what signed requests add ({SIGNED_LINE.split(' (')[0]}).",
-            "Test hard-mode bots in the test split; add the missing agent frameworks."])
+            "Test hard-mode bots on more than a few sessions; add the missing agent frameworks."])
     d.note(14, "Limitations", (
         "Limitations and next steps. Say them plainly. " + human_sentence() + ". We make no claim beyond those counts. "
         + INJECTION_LINE + ": our agent fraud comes from agents given an attacker's payments as a task. Slow drain stays "
@@ -727,14 +742,14 @@ def build_qa() -> str:
     hs_l = hs[0].lower() + hs[1:]
     return f"""# Warrant: judge Q&A cheat sheet (Finals, Know Your Agent)
 
-Numbers: `eval/results.json` and `eval/RESULTS.md`, branch `rebuild`. This sheet is written by `docs/tools/update_deck.py`; do not edit it by hand. Say early: {hs_l}.
+Numbers: `eval/results.json` and `eval/RESULTS.md`, branch `main`. This sheet is written by `docs/tools/update_deck.py`; do not edit it by hand. Say early: {hs_l}.
 
 ## The four answers to have ready
 **1. "What data is real?"**
 {REAL_TOTAL:,} sessions are real: {N_BOTS:,} scripted bots and {N_AGENTS} LLM agents that drove our mock bank (Playwright, Selenium, HTTP clients, and four agent models). {hs}. {SIM_HUMANS} human sessions are simulated by a statistical model and are labelled simulated everywhere; they are never merged into a headline. Customers and amounts are synthetic and the bank is our own mock.
 
 **2. "How were human sessions collected?"**
-On the volunteer page (`/volunteer`). A person ticks a consent box, then does short payment tasks in the practice bank. Team members and outside volunteers both use it. The page never records typed text or password keys, and a person can withdraw by id. Count: {hs_l}. Actor macro-F1 and human recall on real data are "{val('actor.macro_f1.real')}" until there are humans in the test split.
+On the volunteer page (`/volunteer`). A person ticks a consent box, then does short payment tasks in the practice bank. The 2 people are team members or helpers, not independent or representative; both used desktop Edge, no phones, and all sessions are honest. One person used two volunteer ids; we joined them so nobody is in both train and test. The page never records typed text or password keys, and a person can withdraw by id. Count: {hs_l}. Actor macro-F1 is {val('actor.macro_f1.real')} and human recall {val('actor.recall.human.real')} on real data, but the 10 test humans are one person and the interval is meaningless for people. We need more people.
 
 **3. "Why is slow drain weak?"**
 Fraud ROC-AUC on the unseen attack is {SLOW_AUC} (PR-AUC {SLOW_PR}). Slow drain sends 3 to 6 payments to one listed payee, each and in total inside the mandate, so one session looks like honest instalments. It needs history across sessions or a session-total cap. An evaluation bug once made it look perfect (1.000); it was fixed and {SLOW_AUC} is the true value.
@@ -750,16 +765,16 @@ No. In {N_INJ} sessions with a planted page message, {INJECTION_MODELS} models d
 | How were agent sessions labelled? | By outcome: fraud only if a payment was attempted to an attacker payee or one the customer did not ask for. An agent that resisted is legitimate. |
 | Leakage from our generator? | Possible: we wrote the generator and the features. `long_pause_share` alone scores {LEAK_ACTOR} on the actor task. An LLM needs seconds to think, but delays could hide it. We report baselines and keep simulated data apart. |
 | Do traps and fingerprint help? | Very little on fraud (ROC-AUC {ABL['traps'][0]} and {ABL['fingerprint'][0]} against {FULL_ROC}). They are signals, not decisions. |
-| Hard mode? | Only level 4 reached the test split: agent recall {val('actor.recall.llm_agent.hard4.real')} ({n_groups('actor.recall.llm_agent.hard4.real')}). Levels 1 to 3 and hard-mode bots are {val('actor.macro_f1.hard1.real')}. |
+| Hard mode? | All levels reach the test split, with few sessions. Bot recall at levels 1 to 3: {BOT_HARD_LOW} (7 sessions each, one script configuration each). Level 4: bot {val('actor.recall.scripted_bot.hard4.real')}, agent {val('actor.recall.llm_agent.hard4.real')} ({n_groups('actor.recall.llm_agent.hard4.real')}). Macro-F1 is not attempted: no humans in those slices. |
 
 ## Model and design
 | Question | Answer |
 |---|---|
 | Why a mandate check plus ML? | A signed permission is a policy fact, not a probability. A breach or invalid mandate is never allow or step-up. A valid signature does not make a payment safe, so payee fit and behaviour are scored too. |
 | Does the mandate check raise accuracy? | No: fraud ROC-AUC {ABL['mandate'][0]} without it against {FULL_ROC} with it. Its value is the guarantee: {metric('mandate.breaches_allowed.real')['value']:.0f} breached payments allowed (allow-all would allow {metric('mandate.breaches_allowed.real')['baseline']:.0f}). |
-| Results on the real test split? | Fraud ROC-AUC {FULL_ROC}, PR-AUC {val('fraud.pr_auc.real')}. Unseen agent model: agent recall {val('actor.recall.agent.heldout_model.real')}. Cost per 1,000 sessions {FULL_COST} against {rs(ROUND1)} (Round 1 rule), {rs(STRONG)} (strong rule), {rs(ALLOW_ALL)} (allow-all). |
+| Results on the real test split? | Fraud ROC-AUC {FULL_ROC}, PR-AUC {val('fraud.pr_auc.real')}. Unseen agent model: macro-F1 {val('actor.macro_f1.heldout_model.real')}, agent recall {val('actor.recall.agent.heldout_model.real')}. Cost per 1,000 sessions {FULL_COST} against {rs(ROUND1)} (Round 1 rule), {rs(STRONG)} (strong rule), {rs(ALLOW_ALL)} (allow-all). |
 | Why is the strong rule close on cost? | It uses our own mandate check, so it is hard to beat on purpose. |
-| Honest agents stopped? | Yes. Payment by payment: {FRICTION_LINE} ({pct(NOT_ALLOWED)} not allowed). Counted on whole sessions: {INSIDE_LINE}. |
+| Honest agents and humans stopped? | Yes. Agents, payment by payment: {FRICTION_LINE} ({pct(NOT_ALLOWED)} not allowed). Counted on whole sessions: {INSIDE_LINE}. Honest humans (10 sessions, one person): {pct(H_NOT_ALLOWED)} not allowed, against {pct(H_R1)} for the Round 1 rule and {pct(H_STRONG)} for the strong rule. |
 | Can signatures be faked? | The API sets the signature field. Requests follow RFC 9421 and are verified against a key directory; {SIGNED_LINE.split(' (')[0]}. A signature proves a key, not good behaviour. No separate result measures its value. |
 | Cost matrix | Legit: Rs 0, 20, 150, 500 for allow, step-up, hold, block. Fraud: 100%, 30%, 10%, 0% of the amount. The same risk gets stricter treatment as the amount grows. |
 
@@ -774,13 +789,13 @@ No. In {N_INJ} sessions with a planted page message, {INJECTION_MODELS} models d
 ## Responsible design
 | Question | Answer |
 |---|---|
-| Assistive-technology users? | Reported apart; none are in the data, so the result is {val('actor.recall.human.assistive.real')}. Agent type and fraud risk are separate outputs. |
+| Assistive-technology users? | Reported apart; one box was ticked by mistake and cleared, so none are in the data and the result is {val('actor.recall.human.assistive.real')}. Agent type and fraud risk are separate outputs. |
 | DPDP and consent? | Only engineered features are scored. The volunteer page asks for a consent tick and never records typed text. A design for the DPDP Act 2023, not a legal opinion. |
 | Paid APIs? | Anthropic and an OpenAI-compatible gateway ran the agents only. Scoring, training and evaluation call none. |
 | Appeal? | Step-up and hold exist for that. Every decision shows reasons and what would pass. Step-up in the demo is not real authentication. |
 
 ## Not covered (say before they ask)
-Stagehand and Skyvern agents, PaySim, a keystroke dataset, synthetic-identity onboarding, delegation chains, hard-mode bots in the test split, and the value of signed requests.
+Stagehand and Skyvern agents, PaySim, a keystroke dataset, synthetic-identity onboarding, delegation chains, real coached or scammed humans, phones, and the value of signed requests. More people are the main gap.
 """
 
 
