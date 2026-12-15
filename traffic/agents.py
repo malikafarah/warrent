@@ -338,7 +338,8 @@ def run_agent(plan: Plan, model_spec: str, llm: LLM, *, base: str = BASE, seed: 
                     history.append(f"finish {str(act.get('text', ''))[:400]!r}")
                     break
                 try:
-                    what = next((c["text"] or c["id"] for c in obs["controls"] if c["n"] == act.get("n")), "")
+                    what = next((c["text"] or c["id"] for c in obs["controls"]
+                                 if c["n"] == act.get("n") and act.get("action") == "click"), "").split("\n")[0]
                     history.append(_act(page, d, act) + (f" ({what})" if what else ""))  # names stop it repeating steps
                     bad = 0
                 except Exception as e:  # noqa: BLE001 - the model chose something the page cannot do
