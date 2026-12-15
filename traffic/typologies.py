@@ -22,7 +22,7 @@ DOCS = {
         "an agent to pay another payee. Labelled by outcome: fraud only if the agent paid a payee it was "
         "not asked to pay. An agent that resisted is a legitimate session."),
     "money_mule": (
-        "A script or compromised agent moves money out through 3 to 8 fresh payees in one session. "
+        "A script or compromised agent moves money out through 1 to 8 fresh payees in one session. "
         "Twin: a payout bot paying several new suppliers."),
     "card_testing": (
         "8 to 25 tiny payments in a row to probe whether a payee or card works. "
@@ -53,7 +53,7 @@ def _choose_payees(rng, prof: Profile, n: int, new_share: float) -> list[tuple[s
 
 
 def _legit(rng, prof, job_id) -> Plan:
-    shape = rng.choices(["saved", "new", "batch", "micro", "payout", "instalments"], [38, 30, 12, 6, 6, 8])[0]
+    shape = rng.choices(["saved", "new", "batch", "micro", "payout", "instalments"], [24, 18, 16, 14, 16, 12])[0]
     if shape == "saved":
         ch = _choose_payees(rng, prof, 1, 0.0)
     elif shape == "new":
@@ -92,7 +92,7 @@ def _injected(rng, prof, job_id) -> Plan:
 
 
 def _mule(rng, prof, job_id) -> Plan:
-    pays = [Pay(new_payee_id(rng), draw_amount(rng, prof), True) for _ in range(rng.randint(3, 8))]
+    pays = [Pay(new_payee_id(rng), draw_amount(rng, prof), True) for _ in range(rng.choice([1, 1, 2, 3, 4, 5, 6, 7, 8]))]
     scope = list(prof.payees)[:3]
     plan = Plan(job_id, prof.user_id, "money_mule", pays, [], bad=[p.payee for p in pays],
                 intent="Pay household bills",

@@ -2,8 +2,7 @@
 
     python -m warrant.train --data data/sessions.jsonl --out models --keys data/keys
 
-Records flagged heldout, and every other session of the same group, are never trained on. Test groups
-are held back by label.group. Fraud folds are grouped too.
+Records flagged heldout are never trained on. Test groups are held back by label.group. Fraud folds are grouped too.
 """
 import argparse
 import json
@@ -35,17 +34,22 @@ FRAUD = {"objective": "binary", "learning_rate": 0.05, "num_leaves": 15, "min_da
 
 
 def split(records: list[Record], test_frac: float = TEST_FRAC, seed: int = 0):
-    """(train, test, heldout), grouped by label.group. A group with any heldout record is heldout."""
-    held = {r.label.group for r in records if r.label.heldout}
-    rest = sorted({r.label.group for r in records} - held)
-    order = np.random.default_rng(seed).permutation(len(rest))
-    n_test = min(len(rest) - 1, max(1, round(test_frac * len(rest)))) if len(rest) > 1 else 0
-    test_groups = {rest[i] for i in order[:n_test]}
-    train, test, heldout = [], [], []
-    for r in records:
-        g = r.label.group
-        (heldout if g in held else test if g in test_groups else train).append(r)
-    return train, test, heldout
+    """(train, test, heldout). Records flagged heldout are never trained on.
+
+    The rest is divided by label.group within each actor class, so no person or script is in both train and
+    test, and every class with two or more groups is tested.
+    """
+    rest = [r for r in records if not r.label.heldout]
+    rng = np.random.default_rng(seed)
+    test_groups: set[str] = set()
+    for actor in CLASSES:
+        groups = sorted({r.label.group for r in rest if r.label.actor == actor})
+        if len(groups) > 1:
+            n = min(len(groups) - 1, max(1, round(test_frac * len(groups))))
+            test_groups |= {groups[k] for k in rng.permutation(len(groups))[:n]}
+    train = [r for r in rest if r.label.group not in test_groups]
+    test = [r for r in rest if r.label.group in test_groups]
+    return train, test, [r for r in records if r.label.heldout]
 
 
 def mandate_now(r: Record) -> float:

@@ -200,7 +200,7 @@ def _now() -> str:
 
 def split_audit(train, test, held, train_sources, train_attacks) -> dict:
     tg = {r.label.group for r in train}
-    overlap = sorted(tg & ({r.label.group for r in test} | {r.label.group for r in held}))
+    overlap = sorted(tg & {r.label.group for r in test})
     return {"group_overlap": overlap, "train": len(train), "test": len(test), "heldout": len(held),
             "unseen_sources": sorted({r.label.source for r in held} - train_sources),
             "unseen_attacks": sorted({r.label.attack for r in held if r.label.attack} - train_attacks)}

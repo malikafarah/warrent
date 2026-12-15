@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from warrant.contract import ID, Client, Decision, Event, Profile, Session
+from warrant.contract import ID, PAYEE, Client, Decision, Event, Profile, Session
 
 from .. import scoring, sigs
 from ..deps import Ctx, get_bank_scorer, get_ctx, get_profiles
@@ -37,7 +37,7 @@ class EventsIn(BaseModel):
 
 
 class PayIn(EventsIn):
-    payee: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9@._-]{0,63}$", description="saved payee id or a UPI address")
+    payee: str = Field(pattern=PAYEE)
     amount: float = Field(gt=0, allow_inf_nan=False)
     events: list[Event] = Field(default_factory=list, max_length=5000)
 

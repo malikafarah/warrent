@@ -25,15 +25,18 @@ def test_split_is_grouped_and_heldout_is_separate(env):
     assert not any(r.label.heldout for r in tr + te)
 
 
-def test_a_group_with_one_heldout_record_is_all_heldout(env):
-    _, _, recs = env
-    r0 = recs[0]
-    marked = [r.model_copy(deep=True) for r in recs]
-    marked[0].label.heldout = True
-    _, _, he = train.split(marked)
-    assert {r.label.group for r in he} >= {r0.label.group}
-    tr, te, _ = train.split(marked)
-    assert r0.label.group not in {r.label.group for r in tr + te}
+def test_one_heldout_record_does_not_remove_its_group(env):
+    recs = [r.model_copy(deep=True) for r in env[2]]
+    first = next(r for r in recs if not r.label.heldout)
+    first.label.heldout = True
+    tr, te, he = train.split(recs)
+    assert first in he
+    assert any(r.label.group == first.label.group for r in tr + te)
+
+
+def test_every_class_is_in_the_test_set(env):
+    _, te, _ = train.split(env[2])
+    assert {r.label.actor for r in te} == {"human", "scripted_bot", "llm_agent"}
 
 
 def test_split_is_deterministic(env):

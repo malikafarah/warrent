@@ -92,3 +92,12 @@ def test_mandates_with_real_core(tmp_path):
         assert r.status_code == 200 and r.json()["token"] and r.json()["jti"] and r.json()["expires_at"] > 0
         assert c.post("/api/mandates", json={**body, "user_id": "U9999"}).status_code == 404
         assert c.post("/api/mandates", json={**body, "max_amount": -1}).status_code == 422
+
+
+def test_mandate_can_list_a_upi_payee(tmp_path):
+    from test_api_support import make_client
+    c, _ = make_client(tmp_path)
+    with c:
+        body = {"user_id": "U0001", "max_amount": 100, "payees": ["solar-co@upi"], "mccs": ["P2P"], "max_txn": 1,
+                "window_s": 60, "ttl_s": 60}
+        assert c.post("/api/mandates", json=body).status_code == 200

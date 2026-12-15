@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 ID = r"^[A-Za-z0-9_-]{1,64}$"
+PAYEE = r"^[A-Za-z0-9][A-Za-z0-9@._-]{0,63}$"  # saved payee id or UPI address
 ActorClass = Literal["human", "scripted_bot", "llm_agent"]
 Action = Literal["allow", "step_up", "hold", "block"]
 ACTIONS: tuple[Action, ...] = ("allow", "step_up", "hold", "block")  # least to most severe

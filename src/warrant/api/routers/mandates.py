@@ -4,7 +4,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from warrant.contract import ID, Profile
+from warrant.contract import ID, PAYEE, Profile
 
 from .. import scoring
 from ..deps import get_keys, get_profiles
@@ -15,7 +15,7 @@ router = APIRouter(tags=["mandates"])
 class MandateIn(BaseModel):
     user_id: str = Field(pattern=ID)
     max_amount: float = Field(gt=0, allow_inf_nan=False)
-    payees: list[Annotated[str, Field(pattern=ID)]] = Field(max_length=100)
+    payees: list[Annotated[str, Field(pattern=PAYEE)]] = Field(max_length=100)
     mccs: list[Annotated[str, Field(min_length=1, max_length=16)]] = Field(max_length=100)
     max_txn: int = Field(ge=1, le=1000)
     window_s: int = Field(ge=1, le=366 * 86400)
