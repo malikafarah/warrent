@@ -1,0 +1,17 @@
+{
+  "total": 0,
+  "by_origin": {},
+  "by_actor": {},
+  "by_fraud": {},
+  "by_origin_actor_fraud": {},
+  "by_attack": {},
+  "by_hard_mode": {},
+  "heldout": 0,
+  "groups": 0,
+  "rejected": {},
+  "stripped": {},
+  "real_total": 0,
+  "real_human": 0,
+  "meets_total_on_real_data": false,
+  "meets_human_on_real_data": false
+}
