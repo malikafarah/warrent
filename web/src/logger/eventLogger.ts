@@ -15,6 +15,13 @@ export interface LoggerOptions {
 export type Draft = Omit<WarrantEvent, 'ts' | 'type'> & { ts?: number };
 
 const MASK = '*';
+const COMMON = new Set(['th', 'he', 'in', 'er', 'an', 're', 'on', 'at', 'en', 'nd', 'ti', 'es', 'or', 'te']); // as in features.py
+
+/** What is kept of a key: never the character itself. */
+function keyName(e: KeyboardEvent): string {
+  if (isPasswordField(e.target)) return MASK;
+  return e.key.length === 1 ? 'char' : e.key;
+}
 
 export function isPasswordField(el: EventTarget | null): boolean {
   return el instanceof HTMLInputElement && el.type === 'password';
@@ -31,6 +38,7 @@ export class EventLogger {
   private pending: WarrantEvent[] = [];
   private inflight: Promise<boolean> | null = null;
   private lastMove = -Infinity;
+  private lastChar: { el: EventTarget | null; ch: string } = { el: null, ch: '' };
   private typed = new WeakSet<EventTarget>();
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly o: Required<Omit<LoggerOptions, 'canSend'>> & Pick<LoggerOptions, 'canSend'>;
@@ -76,6 +84,13 @@ export class EventLogger {
     return () => { clearInterval(this.timer); this.timer = undefined; };
   }
 
+  private pair(e: KeyboardEvent): boolean | null {
+    const ch = e.key.length === 1 && !isPasswordField(e.target) ? e.key : '';
+    const before = this.lastChar.el === e.target ? this.lastChar.ch : '';
+    this.lastChar = { el: e.target, ch };
+    return ch && before ? COMMON.has((before + ch).toLowerCase()) : null;
+  }
+
   /** Listens on the document. Returns a function that removes the listeners. */
   attach(doc: Document = document): () => void {
     const on = <K extends keyof DocumentEventMap>(t: K, f: (e: DocumentEventMap[K]) => void) => {
@@ -87,9 +102,9 @@ export class EventLogger {
       on('click', (e) => this.record('click', { target: targetId(e.target), x: Math.round(e.clientX), y: Math.round(e.clientY) })),
       on('keydown', (e) => {
         this.typed.add(e.target as EventTarget);
-        this.record('keystroke', { target: targetId(e.target), phase: 'down', key: isPasswordField(e.target) ? MASK : e.key });
+        this.record('keystroke', { target: targetId(e.target), phase: 'down', key: keyName(e), common_pair: this.pair(e) });
       }),
-      on('keyup', (e) => this.record('keystroke', { target: targetId(e.target), phase: 'up', key: isPasswordField(e.target) ? MASK : e.key })),
+      on('keyup', (e) => this.record('keystroke', { target: targetId(e.target), phase: 'up', key: keyName(e) })),
       on('paste', (e) => {
         this.typed.add(e.target as EventTarget);
         this.record('paste', { target: targetId(e.target), length: e.clipboardData?.getData('text').length ?? null });

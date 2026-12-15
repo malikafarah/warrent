@@ -16,6 +16,7 @@ export interface WarrantEvent {
   x?: number | null;
   y?: number | null;
   key?: string | null;
+  common_pair?: boolean | null;
   phase?: 'down' | 'up' | null;
   length?: number | null;
   variant?: 'A' | 'B' | null;

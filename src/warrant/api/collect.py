@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from warrant.contract import Label, Record, Session
+from warrant.features import without_text
 
 
 @contextmanager
@@ -40,6 +41,7 @@ class Collector:
     def save(self, session: Session, volunteer: dict | None, decision: dict) -> None:
         if not self.enabled:
             return
+        session = without_text(session)
         if volunteer is None:
             out = self.dir / "collected" / f"{session.session_id}.json"
             out.parent.mkdir(parents=True, exist_ok=True)

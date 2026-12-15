@@ -37,6 +37,23 @@ The brief says to state an assumption where it is silent. These are ours. Each o
 ## Ablations
 - We retrain the actor and fraud models with one group of inputs held at the neutral value the scorer uses when that group is switched off: traps (canary and probe ratio), mandate check, payee fit to intent, browser fingerprint. The scoring path switches the same group off. If the retraining hook is missing, the run falls back to switching the group off at scoring time only, and says so in `eval/RESULTS.md`.
 
+## Mandate and signatures
+- The cap `max_amount` in the mandate check applies to each payment, not to the session total. The scorer's amount and the cost matrix use the session total. A session of several payments, each under the cap, passes the cap check.
+- Frequency is counted across sessions through the ledger, which records a mandate's use only when a payment is allowed.
+- A request signature is verified against `var/agents.json`. No collected session carries Web Bot Auth headers, so the signature path is tested by unit tests only and no reported number depends on it.
+- A mandate that is signed and in scope is treated as declaring "I am an agent". A session that declares itself an agent but moves like a person, or the reverse, is floored at step-up.
+
+## Agents and data generation
+- Agent sessions come from our own page, our own task prompts and the models named in the report. Paid or closed APIs (Anthropic, an OpenAI-compatible gateway) are used only to generate these sessions.
+- Selenium, Stagehand and Skyvern are not built. Browser-use is written but was not run. PaySim is not used; customers and payment history are synthetic (`warrant.world`).
+- The human typing-speed reference in `features.py` is one fixed number (median key-to-key time near 190 ms), not computed from a keystroke corpus.
+- Hard mode applies to scripts. TODO whether any agent sessions were collected in hard mode.
+
+## Privacy
+- Stored sessions are event metadata: timings, pointer coordinates, element ids, and the length of typed or pasted text. Keys pressed in password fields are masked. Raw events are kept so features can be recomputed; they are not reduced to summary numbers and deleted.
+- A volunteer can ask for removal by volunteer id (`python -m warrant.api.volunteers delete <pid>`).
+
 ## Not claimed
+- That slow drain inside a mandate can be told apart from honest instalments. We report the held-out result and expect it to be weak.
 - Results on simulated data say how well the model separates our generator's classes, not how well it works in a bank.
 - A bank would see different devices, traffic mix and fraud rates. The fraud rate in the test set is set by our generator.

@@ -118,14 +118,14 @@ describe('DOM capture', () => {
   const key = (el: Element, type: 'keydown' | 'keyup', k: string) =>
     el.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
 
-  it('masks keys in password fields only', () => {
+  it('never keeps typed characters', () => {
     const user = document.getElementById('username')!;
     const pw = document.getElementById('password')!;
     key(user, 'keydown', 'a');
     key(pw, 'keydown', 's');
     key(pw, 'keyup', 's');
     const ev = l.drain();
-    expect(ev[0]).toMatchObject({ type: 'keystroke', phase: 'down', key: 'a', target: 'username' });
+    expect(ev[0]).toMatchObject({ type: 'keystroke', phase: 'down', key: 'char', target: 'username' });
     expect(ev[1]).toMatchObject({ key: '*', target: 'password' });
     expect(ev[2]).toMatchObject({ key: '*', phase: 'up' });
   });

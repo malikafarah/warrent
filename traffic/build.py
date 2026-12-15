@@ -20,6 +20,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from warrant.contract import ID, Record
+from warrant.features import without_text
 
 from .common import VAR_DIR
 
@@ -113,6 +114,7 @@ def build(volunteers: Path, browser: Path, simulated: Path | None, out: Path, re
             continue
         try:
             rec = Record.model_validate(raw)
+            rec.session = without_text(rec.session)
         except ValidationError as e:
             reject(where, "schema", e.errors()[0]["msg"] + " at " + ".".join(map(str, e.errors()[0]["loc"])))
             continue

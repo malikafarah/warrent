@@ -24,6 +24,28 @@ LONG_PAUSE_S = 2.0
 COMPONENTS = ("payment", "payee", "mandate", "intent", "behaviour")
 
 
+def without_text(session: Session) -> Session:
+    """The same session with typed characters replaced by 'char', keeping only what the features need."""
+    last: dict[str | None, str] = {}
+    previous_target = None
+    out = []
+    for e in sorted(session.events, key=lambda e: e.ts):
+        if e.type != "keystroke" or not e.key:
+            out.append(e)
+            continue
+        printable, update = len(e.key) == 1 and e.key != "*", {}
+        if e.phase != "up":
+            before = last.get(e.target) if previous_target == e.target else None
+            if printable and before:
+                update["common_pair"] = (before + e.key).lower() in COMMON
+            last[e.target] = e.key if printable else ""
+            previous_target = e.target
+        if printable:
+            update["key"] = "char"
+        out.append(e.model_copy(update=update))
+    return session.model_copy(update={"events": out})
+
+
 def timeline(session: Session) -> list[tuple[float, Event]]:
     ev = sorted(session.events, key=lambda e: e.ts)
     t0 = ev[0].ts
@@ -46,23 +68,23 @@ def _entropy(a, bins: int = 8) -> float:
 
 def _typing(rows) -> dict[str, float]:
     keys = [(t, e) for t, e in rows if e.type == "keystroke"]
-    pending: dict[tuple, float] = {}
+    pending: dict[tuple, list[float]] = {}
     holds: list[float] = []
     downs = []
     for t, e in keys:
         k = (e.target, e.key)
         if e.phase == "up":
-            if k in pending:
-                holds.append(t - pending.pop(k))
+            if pending.get(k):
+                holds.append(t - pending[k].pop(0))
         else:
-            pending[k] = t
+            pending.setdefault(k, []).append(t)
             downs.append((t, e))
     flights, fast, slow = [], [], []
     for (t0, a), (t1, b) in itertools.pairwise(downs):
         if a.target == b.target and t1 - t0 < 3.0:
             flights.append(t1 - t0)
-            if a.key and b.key and len(a.key) == 1 and len(b.key) == 1:
-                (fast if (a.key + b.key).lower() in COMMON else slow).append(t1 - t0)
+            if b.common_pair is not None:
+                (fast if b.common_pair else slow).append(t1 - t0)
     f = np.asarray(flights)
     typed = Counter(e.target for _, e in downs)
     entered = {e.target: e.length or 0 for _, e in rows if e.type in ("input", "paste")}
@@ -162,7 +184,7 @@ def _client(session: Session) -> dict[str, float]:
 
 
 def behaviour(session: Session) -> dict[str, float]:
-    rows = timeline(session)
+    rows = timeline(without_text(session))
     total = rows[-1][0]
     w, h = session.client.viewport if any(session.client.viewport) else (1000, 1000)
     return {**_typing(rows), **_pointer(rows, math.hypot(w, h)), **_navigation(rows, total), **_client(session)}

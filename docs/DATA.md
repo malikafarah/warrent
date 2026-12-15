@@ -43,7 +43,7 @@ Groups are per script configuration (`bot:<config>+h<level>`), per model and cus
 
 ## Assumptions
 
-- `max_amount` is treated as the cap on a session's total.
+- `max_amount` in a mandate caps each payment. Plans are drawn against the session total, so a plan over the cap in total can still be inside the mandate.
 - `/bank` login does not check the password; bots send `BANK_PASSWORD` (default `demo-password`).
 - Plain HTTP clients send `api_call` events and one `transaction` event in each `/api/bank/pay` body. If the real API adds its own transaction event, payments are counted twice for those sessions; check on first run.
 - Customers and payees come from `warrant.world.load_profiles()`. New payee ids look like `ext-1a2b3c4d`.

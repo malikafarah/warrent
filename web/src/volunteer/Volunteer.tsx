@@ -28,7 +28,7 @@ function Consent({ onDone }: { onDone: (s: VolunteerState) => void }) {
         <h2 id="t-rec">What is recorded</h2>
         <ul>
           <li>Where you click and move the pointer, and when.</li>
-          <li>Which keys you press, and when. Keys pressed in a password box are not kept. For anything pasted or filled in, only the length is kept, not the text.</li>
+          <li>When you press keys, but not which letters or numbers. Special keys such as Backspace are kept by name. For anything pasted or filled in, only the length is kept, not the text.</li>
           <li>Which pages you open and for how long, and the payments you make in the practice bank.</li>
           <li>Your browser and screen details, such as screen size, time zone and whether it is a touch screen.</li>
           <li>A random volunteer id made on this device. It does not contain your name.</li>

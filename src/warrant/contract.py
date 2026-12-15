@@ -21,7 +21,8 @@ class Event(BaseModel):
     target: str | None = Field(None, description="element id, never its content")
     x: float | None = None
     y: float | None = None
-    key: str | None = Field(None, description="masked in password fields")
+    key: str | None = Field(None, description="'char' for any typed character, '*' in password fields, else the key name")
+    common_pair: bool | None = Field(None, description="this and the previous character are a common letter pair")
     phase: Literal["down", "up"] | None = None
     length: int | None = Field(None, description="characters entered, never the text")
     variant: Literal["A", "B"] | None = None
