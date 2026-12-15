@@ -86,7 +86,50 @@ def test_intent_fit_prefers_the_expected_payee_and_category():
     prof = PROFILES[UID]
     payee = next(p for p, m in prof.payees.items() if m == "4900")
     from warrant.contract import Event
-    good = FIT.score(prof, "pay my electricity bill", Event(ts=0, type="transaction", payee=payee, amount=1800.0, mcc="4900"))
-    bad = FIT.score(prof, "pay my electricity bill", Event(ts=0, type="transaction", payee="X1", amount=90000.0, mcc="5999"))
-    assert good["llr"] > bad["llr"] + 3
-    assert bad["payee"] < 0 and bad["mcc"] < 0 and bad["amount"] < good["amount"]
+    ask = f"Pay {payee}, Rs 1,800"
+    good = FIT.score(prof, ask, Event(ts=0, type="transaction", payee=payee, amount=1800.0, mcc="4900"))
+    bad = FIT.score(prof, ask, Event(ts=0, type="transaction", payee="ext-0abc1234", amount=90000.0, mcc="5999"))
+    assert good["llr"] > bad["llr"] + 3 and good["named"] == 1 and bad["named"] == 0
+    assert good["payee"] > 0 and good["mcc"] > 0 and good["amount"] > 0
+    assert bad["payee"] < 0 and bad["mcc"] < 0 and bad["amount"] < 0 and bad["over"] == 1
+
+
+def test_intent_without_named_payees_falls_back_to_history():
+    prof = PROFILES[UID]
+    from warrant.contract import Event
+    known = next(iter(prof.payees))
+    a = FIT.score(prof, "Pay household bills", Event(ts=0, type="transaction", payee=known, amount=500.0))
+    b = FIT.score(prof, "Pay household bills", Event(ts=0, type="transaction", payee="ext-0abc1234", amount=500.0))
+    assert a["named"] == b["named"] == -1 and a["payee"] > 0 > b["payee"]
+
+
+def test_risk_has_intent_features_for_named_and_unnamed():
+    prof = PROFILES[UID]
+    s = _sess(pays=[("ext-0abc1234", 1800.0, "5999")], intent="Pay 4900-U0007-0")
+    r = risk(s, prof, MandateResult(), FIT)
+    assert r["intent_unnamed_share"] == 1 and r["intent_mcc_min"] < 0
+
+
+def test_moving_the_payment_stamp_changes_no_feature():
+    prof = PROFILES[UID]
+    pays = [("NEWPAYEE", 1800.0, "4900"), ("NEWPAYEE", 300.0, "4900")]
+    base = _sess("human", pays=pays)
+    ev = sorted(base.events, key=lambda e: e.ts)
+    idx = [i for i, e in enumerate(ev) if e.type == "transaction"]
+    ref = (behaviour(base), risk(base, prof, MandateResult(), FIT))
+    for frac in (0.0, 0.3, 0.99):
+        moved = list(ev)
+        for i in idx:
+            click, nxt = moved[i - 1], next((e for e in moved[i + 1:] if e.type != "transaction"), None)
+            hi = nxt.ts if nxt else click.ts + 1000
+            moved[i] = moved[i].model_copy(update={"ts": click.ts + frac * (hi - click.ts)})
+        got = (behaviour(base.model_copy(update={"events": moved})),
+               risk(base.model_copy(update={"events": moved}), prof, MandateResult(), FIT))
+        assert got[0] == pytest.approx(ref[0]) and got[1] == pytest.approx(ref[1]), frac
+
+
+def test_coached_pause_is_the_gap_between_user_events_since_the_last_payment():
+    quiet = behaviour(_sess("human"))["coached_pause"]
+    slow = behaviour(_sess("human", pause=45.0))["coached_pause"]
+    assert slow > np.log1p(40) > quiet
+

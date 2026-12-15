@@ -23,6 +23,7 @@ from .intent import IntentFit
 from .mandate import KeyStore, MemoryLedger, check
 from .world import load_profiles
 
+ACTOR_EXCLUDE = ("coached_pause",)  # fraud-only: depends on the payment moment
 CLASSES = ("human", "scripted_bot", "llm_agent")
 TEST_FRAC = 0.25
 ACTOR = {"objective": "multiclass", "num_class": 3, "learning_rate": 0.05, "num_leaves": 15,
@@ -100,7 +101,7 @@ def fit(records: list[Record], profiles, keys: KeyStore, seed: int = 0) -> dict:
     if not records:
         raise ValueError("no training records")
     beh, rsk = featurize(records, profiles, keys)
-    cols_b, cols_f = list(beh[0]), list(rsk[0])
+    cols_b, cols_f = [c for c in beh[0] if c not in ACTOR_EXCLUDE], list(rsk[0])
     xb, xf = _matrix(beh, cols_b), _matrix(rsk, cols_f)
     y_actor = np.array([CLASSES.index(r.label.actor) for r in records])
     y = np.array([int(r.label.fraud) for r in records])

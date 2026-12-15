@@ -39,6 +39,28 @@ def test_every_class_is_in_the_test_set(env):
     assert {r.label.actor for r in te} == {"human", "scripted_bot", "llm_agent"}
 
 
+def test_split_covers_every_class_with_two_groups_and_base_configs(env):
+    from warrant.contract import Record
+    _, _keys, recs = env
+    cfg = []
+    for i, r in enumerate(recs):
+        c = r.model_copy(deep=True)
+        c.label.heldout = False
+        c.label.group = f"{c.label.actor}:cfg{i % 4}"  # base configurations shared by many sessions
+        cfg.append(Record(session=c.session, label=c.label))
+    tr, te, he = train.split(cfg)
+    assert not he
+    for actor in train.CLASSES:
+        assert any(r.label.actor == actor for r in tr) and any(r.label.actor == actor for r in te)
+    assert {r.label.group for r in tr}.isdisjoint({r.label.group for r in te})
+
+
+def test_actor_columns_exclude_the_payment_moment_feature(env):
+    _, keys, recs = env
+    b = train.fit(train.split(recs)[0][:120], PROFILES, keys)
+    assert "coached_pause" not in b["cols_b"] and "coached_pause" in b["cols_f"]
+
+
 def test_split_is_deterministic(env):
     _, _, recs = env
     a = [r.session.session_id for r in train.split(recs)[1]]

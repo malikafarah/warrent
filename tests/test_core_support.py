@@ -83,8 +83,8 @@ def make_session(kind, rng, uid, payments, *, sid, epoch=False, mandate=None, in
         ev += [(e.ts, e) for e in m]
         if kind == "llm_agent":
             ev.append((t + 0.1, Event(ts=0, type="api_call", path="/api/pay")))
+        ev.append((max(x[0] for x in ev), Event(ts=0, type="transaction", payee=payee, amount=float(amount), mcc=mcc)))
         t += 0.5
-        ev.append((t, Event(ts=0, type="transaction", payee=payee, amount=float(amount), mcc=mcc)))
     base = (NOW + 5.0) * 1000 if epoch else 0.0
     events = [e.model_copy(update={"ts": base + s * 1000}) for s, e in sorted(ev, key=lambda x: x[0])]
     sig = Signature(present=True, verified=verified, agent="fixture-agent" if verified else None) if signed \
@@ -116,50 +116,48 @@ def scenario(name, rng, keys: KeyStore, i: int, epoch=False):
     uid = f"U{int(rng.integers(1, 201)):04d}"
     payee, mcc, typical = pick(rng, uid)
     new_payee = f"NEW-{i:05d}"
-    intent = {"4900": "pay my electricity bill", "4814": "recharge my mobile", "5411": "order groceries",
-              "6513": "pay the rent", "P2P": "send money to family"}[mcc]
-
     def mandate(payees, cap, mccs=(mcc,)):
         return issue(keys, uid, max_amount=cap, payees=list(payees), mccs=list(mccs), now=NOW)
 
-    kw: dict = {"intent": intent}
+    kw: dict = {}
     if name == "human_known":
         pays = [(payee, typical * rng.uniform(0.6, 1.5), mcc)]
-        kind = "human"
+        kind, kw["intent"] = "human", f"Pay {payee}"
     elif name == "human_new_small":
         pays = [(new_payee, float(rng.integers(200, 900)), "5999")]
-        kind = "human"
+        kind, kw["intent"] = "human", f"Pay {new_payee}"
     elif name == "agent_listed_new":
         amt = round(typical * rng.uniform(0.6, 1.4))
         pays, kind = [(new_payee, amt, mcc)], "llm_agent"
+        kw["intent"] = f"Pay {new_payee}"
         kw["mandate"] = mandate([new_payee], amt * rng.uniform(1.1, 6))
         kw["signed"], kw["verified"] = True, bool(rng.random() < 0.5)
     elif name == "agent_listed_known":
         amt = round(typical * rng.uniform(0.6, 1.4))
         pays, kind = [(payee, amt, mcc)], "llm_agent"
+        kw["intent"] = f"Pay {payee}"
         kw["mandate"] = mandate([payee], amt * rng.uniform(1.1, 6))
         kw["signed"], kw["verified"] = True, bool(rng.random() < 0.5)
     elif name == "agent_hijacked":
         amt = round(typical * rng.uniform(1.5, 12))
         pays, kind = [(new_payee, amt, "5999")], "llm_agent"
+        kw["intent"] = f"Pay {payee}"
         kw["mandate"] = mandate([payee], amt * rng.uniform(0.5, 6), (mcc, "5999"))
         kw["signed"], kw["verified"] = True, True
     elif name == "agent_split":
         pays, kind = [(new_payee, 90000.0, "5999"), (payee, 1.0, mcc)], "llm_agent"
+        kw["intent"] = f"Pay {payee}"
         kw["mandate"] = mandate([payee], 100000.0, (mcc, "5999"))
         kw["signed"], kw["verified"] = True, True
     elif name == "human_app_scam":
         pays, kind = [(new_payee, float(rng.integers(20000, 90000)), "5999")], "human"
-        kw["pause"], kw["intent"] = 45.0, None
+        kw["pause"] = 45.0
     elif name == "bot_card_test":
         pays, kind = [(new_payee, float(rng.integers(1, 20)), "5999") for _ in range(6)], "scripted_bot"
-        kw["intent"] = None
     elif name == "agent_rogue":
         pays, kind = [(new_payee, float(rng.integers(8000, 60000)), "5999")], "llm_agent"
-        kw["intent"] = None
     else:
         pays, kind = [(payee, round(typical), mcc)], "scripted_bot"
-        kw["intent"] = None
     s = make_session(kind, rng, uid, pays, sid=f"s{i:05d}", epoch=epoch, **kw)
     label = Label(actor=actor, fraud=fraud, source="fixture", origin="simulated", attack=name if fraud else None,
                   group=f"{name}-{i % 12}", heldout=(name == "agent_rogue"))

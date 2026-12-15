@@ -63,12 +63,12 @@ def test_honest_agent_with_listed_new_payee_is_allowed_but_unlisted_is_not(env):
         rng = np.random.default_rng(seed + 300)
         uid = f"U{seed + 20:04d}"
         _payee, _mcc = next(iter(PROFILES[uid].payees.items()))
-        mandate = issue(keys, uid, max_amount=2160.0, payees=["NEW-LISTED"], mccs=["4900"], now=NOW)
-        kw = {"intent": "pay my electricity bill", "signed": True, "verified": True}
-        ok = make_session("llm_agent", rng, uid, [("NEW-LISTED", 1800.0, "4900")], sid="ok", mandate=mandate, **kw)
+        mandate = issue(keys, uid, max_amount=2160.0, payees=["NEW-0001"], mccs=["4900"], now=NOW)
+        kw = {"intent": "Pay NEW-0001, Rs 1,800", "signed": True, "verified": True}
+        ok = make_session("llm_agent", rng, uid, [("NEW-0001", 1800.0, "4900")], sid="ok", mandate=mandate, **kw)
         d = _score(sc, ok)
         wins += d.action == "allow"
-        bad = make_session("llm_agent", rng, uid, [("NEW-OTHER", 1800.0, "4900")], sid="bad", mandate=mandate, **kw)
+        bad = make_session("llm_agent", rng, uid, [("NEW-0002", 1800.0, "4900")], sid="bad", mandate=mandate, **kw)
         assert _score(sc, bad).action in ("hold", "block")
     assert wins >= 5
 
@@ -166,3 +166,80 @@ def test_p95_latency_under_100_ms(env):
         sc.score(s, now_s=NOW + 30)
         lat.append((time.perf_counter() - t) * 1000)
     assert np.percentile(lat, 95) < 100, np.percentile(lat, [50, 95])
+
+
+def _undeclared(sc, rng, uid, payee, amount, mcc, kind="llm_agent", **kw):
+    return make_session(kind, rng, uid, [(payee, amount, mcc)], sid="u", **kw)
+
+
+def test_leaving_out_the_mandate_is_never_better_than_breaking_it(env):
+    sc, keys, _, _ = env
+    order = ["allow", "step_up", "hold", "block"]
+    for seed in range(6):
+        rng = np.random.default_rng(seed + 40)
+        uid = f"U{seed + 60:04d}"
+        known = next(iter(PROFILES[uid].payees))
+        token = issue(keys, uid, max_amount=5000.0, payees=[known], mccs=["4900", "5999"], now=NOW)
+        kw = {"intent": f"Pay {known}"}
+        broken = make_session("llm_agent", rng, uid, [("NEW-0009", 2000.0, "5999")], sid="b", mandate=token, **kw)
+        d_break = _score(sc, broken)
+        d_none = _score(sc, broken.model_copy(update={"mandate": None}))
+        d_abl = _score(sc, broken, ablate=("mandate",))
+        assert d_break.action in ("hold", "block")
+        for d in (d_none, d_abl):
+            assert order.index(d.action) >= order.index("hold")
+            assert any(r.code == "R24" for r in d.reasons) and d.would_pass
+
+
+def test_unknown_automation_paying_a_new_payee_is_held(env, monkeypatch):
+    sc, _, _, _ = env
+    rng = np.random.default_rng(3)
+    uid = "U0070"
+    s = make_session("human", rng, uid, [("NEW-0007", 2000.0, "5999")], sid="k")
+    monkeypatch.setattr(sc.actor, "predict", lambda *a, **k: np.array([[0.45, 0.30, 0.25]]))
+    monkeypatch.setattr(sc.novelty, "predict", lambda *a, **k: np.array([-1]))
+    d = _score(sc, s)
+    assert d.unknown_automation and d.action in ("hold", "block")
+    assert any(r.code == "R24" for r in d.reasons) and d.would_pass
+
+
+def test_payee_named_in_the_request_is_not_called_unlikely(env):
+    sc, _keys, _, _ = env
+    uid = "U0080"
+    rng = np.random.default_rng(4)
+    s = make_session("human", rng, uid, [("NEW-0003", 1800.0, "4900")], sid="n", intent="Pay NEW-0003, Rs 1,800")
+    d = _score(sc, s)
+    assert not any(r.code in ("R18", "R26") for r in d.reasons)
+    other = make_session("human", rng, uid, [("NEW-0004", 1800.0, "4900")], sid="o", intent="Pay NEW-0003")
+    d2 = _score(sc, other)
+    assert not [r for r in d2.reasons if r.code == "R18" and "named in the request" not in r.text]
+
+
+def test_decision_reasons_are_true_for_the_session(env):
+    sc, keys, _, _ = env
+    rng = np.random.default_rng(21)
+    for i, name in enumerate(list(SCENARIOS) * 5):
+        s, _ = scenario(name, rng, keys, 9000 + i)
+        d = _score(sc, s)
+        pays = s.payments()
+        names = {t for t in (s.intent or "").replace(",", " ").split() if "-" in t}
+        for r in d.reasons:
+            if r.code == "R18":
+                assert names and any(p.payee not in names for p in pays), r.text
+            if r.code == "R24":
+                assert d.action in ("hold", "block")
+            if r.code == "R16":
+                assert d.mandate.payee_listed
+            if r.code == "R21":
+                assert not s.signature.verified and s.mandate is None or d.mandate.status != "ok"
+
+
+def test_payment_stamping_does_not_change_the_actor(env):
+    sc, keys, _, _ = env
+    rng = np.random.default_rng(31)
+    for i in range(30):
+        s, _ = scenario("human_known", rng, keys, 9500 + i)
+        stamped = s.model_copy(update={"events": [
+            e.model_copy(update={"ts": max(x.ts for x in s.events if x.type != "transaction")})
+            if e.type == "transaction" else e for e in s.events]})
+        assert _score(sc, s).actor == _score(sc, stamped).actor == "human"

@@ -46,10 +46,22 @@ def without_text(session: Session) -> Session:
     return session.model_copy(update={"events": out})
 
 
-def timeline(session: Session) -> list[tuple[float, Event]]:
+def user_timeline(session: Session) -> tuple[list[tuple[float, Event]], list[int]]:
+    """User events in seconds from the first one, and for each payment the index of the user event before it.
+
+    The bank stamps a payment with the last event's time, so a payment's own timestamp is never read.
+    """
     ev = sorted(session.events, key=lambda e: e.ts)
-    t0 = ev[0].ts
-    return [((e.ts - t0) / 1000.0, e) for e in ev]
+    user = [e for e in ev if e.type != "transaction"]
+    if not user:
+        return [((e.ts - ev[0].ts) / 1000.0, e) for e in ev], [0] * len(session.payments())
+    anchors, seen = [], 0
+    for e in ev:
+        if e.type == "transaction":
+            anchors.append(seen - 1)
+        else:
+            seen += 1
+    return [((e.ts - user[0].ts) / 1000.0, e) for e in user], anchors
 
 
 def _cv(a) -> float:
@@ -139,24 +151,32 @@ def _pointer(rows, diag: float) -> dict[str, float]:
     }
 
 
-def _navigation(rows, total: float) -> dict[str, float]:
+def _coached_pause(rows, anchors: list[int]) -> float:
+    """Longest gap between consecutive user events since the previous payment, up to each payment."""
+    best, start = 0.0, 0
+    for a in anchors:
+        a = max(a, start)
+        best = max([best] + [rows[i + 1][0] - rows[i][0] for i in range(start, min(a, len(rows) - 1))])
+        start = a
+    return math.log1p(best)
+
+
+def _navigation(rows, anchors: list[int], total: float) -> dict[str, float]:
     pages = [(t, e) for t, e in rows if e.type == "page_view"]
     dwell = np.diff([t for t, _ in pages] + [total]) if pages else np.array([])
     paths = {e.path for _, e in pages}
-    pay_t = next((t for t, e in rows if e.type == "transaction"), None)
     gaps = np.diff([t for t, _ in rows])
     probes: dict[str, list[float]] = {"A": [], "B": []}
     for _, e in rows:
         if e.type == "probe" and e.variant in probes and e.dwell_ms:
             probes[e.variant].append(e.dwell_ms)
-    pay_gaps = [t - rows[i - 1][0] for i, (t, e) in enumerate(rows) if e.type == "transaction" and i > 0]
     n = len(rows)
     return {
         "dwell_cv": _cv(dwell),
         "dwell_entropy": _entropy(dwell, 6),
         "deep_link": float(bool(pages) and "/home" not in paths),
         "explored": float(bool(paths & {"/offers", "/statements", "/profile"})),
-        "pay_position": pay_t / total if pay_t is not None and total > 0 else -1.0,
+        "pay_position": (anchors[0] + 1) / n if anchors else -1.0,
         "gap_cv": _cv(gaps),
         "max_idle_s": math.log1p(float(gaps.max())) if gaps.size else 0.0,
         "long_pause_share": float(np.mean(gaps > LONG_PAUSE_S)) if gaps.size else 0.0,
@@ -164,7 +184,7 @@ def _navigation(rows, total: float) -> dict[str, float]:
         "api_call_share": sum(e.type == "api_call" for _, e in rows) / n,
         "probe_ratio": float(np.mean(probes["B"]) / np.mean(probes["A"])) if probes["A"] and probes["B"] else -1.0,
         "canary_hit": float(any(e.type == "canary" for _, e in rows)),
-        "coached_pause": math.log1p(max(pay_gaps)) if pay_gaps else 0.0,
+        "coached_pause": _coached_pause(rows, anchors),
     }
 
 
@@ -184,10 +204,10 @@ def _client(session: Session) -> dict[str, float]:
 
 
 def behaviour(session: Session) -> dict[str, float]:
-    rows = timeline(without_text(session))
+    rows, anchors = user_timeline(without_text(session))
     total = rows[-1][0]
     w, h = session.client.viewport if any(session.client.viewport) else (1000, 1000)
-    return {**_typing(rows), **_pointer(rows, math.hypot(w, h)), **_navigation(rows, total), **_client(session)}
+    return {**_typing(rows), **_pointer(rows, math.hypot(w, h)), **_navigation(rows, anchors, total), **_client(session)}
 
 
 def risk(session: Session, profile: Profile, mandate: MandateResult, fit: IntentFit | None) -> dict[str, float]:
@@ -203,8 +223,8 @@ def risk(session: Session, profile: Profile, mandate: MandateResult, fit: Intent
     new_share = sum(new) / n if n else 0.0
     listed = float(mandate.payee_listed and mandate.status in ("ok", "breach"))
     codes = {v.code for v in mandate.violations}
-    times = [t for t, e in timeline(session) if e.type == "transaction"]
-    gaps = np.diff(times)
+    rows, anchors = user_timeline(session)
+    gaps = np.diff([rows[max(a, 0)][0] for a in anchors])
     f: dict[str, float] = {
         "n_payments_log": math.log1p(n),
         "total_log": math.log1p(total),
@@ -230,6 +250,8 @@ def risk(session: Session, profile: Profile, mandate: MandateResult, fit: Intent
     parts = [fit.score(profile, session.intent, p) for p in pays] if fit else []
     for k in ("llr", "payee", "mcc", "amount"):
         f[f"intent_{k}_min"] = min((s[k] for s in parts), default=0.0)
+    f["intent_unnamed_share"] = sum(s["named"] == 0 for s in parts) / n if n else 0.0
+    f["intent_over_stated"] = float(any(s["over"] for s in parts))
     return f
 
 

@@ -54,23 +54,44 @@ EXPLAIN: dict[str, tuple[str, Callable[[Ctx], str], Callable[[Ctx], bool]]] = {
     "pay_gap_min_log": _rule("R19", lambda c: "Payments were made seconds apart",
                              lambda c: 0 <= c["pay_gap_min_log"] < math.log1p(10)),
     "mandate_present": _rule("R21", lambda c: "No mandate was presented", lambda c: c["mandate_present"] == 0),
-    "intent_payee_min": _rule("R18", lambda c: "The payee is unlikely given what the customer asked for"
-                              if c["has_intent"] else "The payee is unusual for this customer",
-                              lambda c: c["intent_payee_min"] < -1),
-    "intent_mcc_min": _rule("R18", lambda c: "The merchant category does not match what the customer asked for",
-                            lambda c: c["intent_mcc_min"] < -1),
-    "intent_amount_min": _rule("R18", lambda c: "The amount is unusual for this kind of payment",
-                               lambda c: c["intent_amount_min"] < -1),
-    "intent_llr_min": _rule("R18", lambda c: "The payment is unlikely given the request and the customer's history"
-                            if c["has_intent"] else "The payment is unlikely given the customer's history",
-                            lambda c: c["intent_llr_min"] < -2),
     "canary_hit": _rule("R11", lambda c: "It followed a hidden instruction that only an AI reading the page code "
                         "would see", lambda c: c["canary_hit"] > 0),
     "probe_ratio": _rule("R12", lambda c: "It slowed down on the page with extra hidden text, as an AI agent "
                          "reading the page would", lambda c: c["probe_ratio"] > 1.5),
-    "coached_pause": _rule("R22", lambda c: f"A long pause of about {math.expm1(c['coached_pause']):.0f} s came "
-                           "before the payment, as in a coached session", lambda c: c["coached_pause"] > math.log1p(20)),
+    "coached_pause": _rule("R22", lambda c: f"A pause of about {math.expm1(c['coached_pause']):.0f} s between actions "
+                           "came before the payment, as in a coached session", lambda c: c["coached_pause"] > math.log1p(20)),
 }
+
+
+def _intent_payee(c: Ctx):
+    if c["intent_unnamed_share"] > 0:
+        return "R18", "A payee is not one of the payees named in the request"
+    if c["intent_payee_min"] < -1 and c["new_payee_share"] > 0:
+        return "R15", "The payee is new for this customer"
+    if c["intent_payee_min"] < -1:
+        return "R15", "The payee is rarely paid by this customer"
+    return None
+
+
+def _intent_mcc(c: Ctx):
+    return ("R25", "The merchant category does not match the request") if c["intent_mcc_min"] < -1 else None
+
+
+def _intent_amount(c: Ctx):
+    if c["intent_over_stated"]:
+        return "R26", "The amount is more than the amount stated in the request"
+    return ("R26", "The amount is unusual for this kind of payment") if c["intent_amount_min"] < -1 else None
+
+
+DYNAMIC = {"intent_payee_min": _intent_payee, "intent_mcc_min": _intent_mcc, "intent_amount_min": _intent_amount,
+           "intent_unnamed_share": _intent_payee, "intent_over_stated": _intent_amount}
+
+
+def _explain(name: str, ctx: Ctx) -> tuple[str, str] | None:
+    if name in DYNAMIC:
+        return DYNAMIC[name](ctx)
+    rule = EXPLAIN.get(name)
+    return (rule[0], rule[1](ctx)) if rule and rule[2](ctx) else None
 
 
 def _sigmoid(z: float) -> float:
@@ -155,15 +176,22 @@ class Scorer:
             reasons.append(Reason(code="R23", weight=3.0, text="Automation unlike any human or known agent seen in training"))
             if mandate.status != "ok":
                 floors.append("step_up")
+        if (not declared and (p_human < 0.4 or unknown) and feats["new_payee_share"] > 0
+                and mandate.status != "invalid"):
+            reasons.append(Reason(code="R24", weight=4.0, text="Automation with no valid mandate or verified "
+                                  "signature is paying a payee new to this customer"))
+            would_pass.append("a valid mandate or verified signature covers the payment, or the payee is one "
+                              "this customer has paid before")
+            floors.append("hold")
         ctx: Ctx = {**feats, "_total": total, "_n": float(len(pays))}
         shap = 0
         for i in np.argsort(-contrib):
             name = self.cols_f[i]
             if contrib[i] * self.slope <= SHAP_MIN or shap >= SHAP_MAX_REASONS:
                 break
-            rule = EXPLAIN.get(name)
-            if rule and rule[2](ctx) and not any(x.code == rule[0] for x in reasons):
-                reasons.append(Reason(code=rule[0], text=rule[1](ctx), weight=round(float(contrib[i]) * self.slope, 3)))
+            hit = _explain(name, ctx)
+            if hit and not any(x.code == hit[0] for x in reasons):
+                reasons.append(Reason(code=hit[0], text=hit[1], weight=round(float(contrib[i]) * self.slope, 3)))
                 shap += 1
 
         breach = mandate.status in ("breach", "invalid")
