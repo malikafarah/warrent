@@ -49,6 +49,8 @@ def load_rows():
 
 def split(meta, seed=0):
     held = meta.source.isin(HELD_OUT_SOURCES) | meta.attack.isin(HELD_OUT_ATTACKS)
+    if "heldout" in meta:                      # real runs flagged as an unseen agent configuration
+        held |= meta["heldout"].fillna(False).astype(bool)
     rest = meta[~held]
     gss = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=seed)
     tr_idx, te_idx = next(gss.split(rest, groups=rest.group))

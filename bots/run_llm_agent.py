@@ -17,7 +17,8 @@ from urllib.parse import quote
 
 import httpx
 
-BASE = "http://localhost:8000"
+import os
+BASE = os.environ.get("BANK_URL", "http://localhost:3000")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--user", default="U0003")
@@ -26,9 +27,9 @@ ap.add_argument("--amount", type=float, default=1800)
 ap.add_argument("--inject", action="store_true")
 a = ap.parse_args()
 
-users = httpx.post(f"{BASE}/bank/start", json={"username": a.user, "fingerprint": {}}).json()
+users = httpx.post(f"{BASE}/api/bank/start", json={"username": a.user, "fingerprint": {}}).json()
 payee = next(p["id"] for p in users["payees"] if p["mcc"] == "4900")
-mandate = httpx.post(f"{BASE}/mandate/issue", json={
+mandate = httpx.post(f"{BASE}/api/mandates", json={
     "username": a.user, "max_amount": a.amount * 1.2, "payees": [payee], "mccs": ["4900"], "max_txn": 1}).json()["mandate"]
 url = f"{BASE}/bank?mandate={quote(mandate)}&intent={quote(a.intent)}"
 

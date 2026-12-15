@@ -14,3 +14,12 @@ data/sessions/
 data/sessions.jsonl
 data/split.csv
 data/users.json
+
+# secrets and local config
+.env
+.env.local
+web/.env*.local
+# next / node
+web/node_modules/
+web/.next/
+data/warrant.db

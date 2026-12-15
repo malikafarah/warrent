@@ -43,8 +43,10 @@ def issue(user_id, max_amount, payees, mccs, max_txn=5, window_s=86400, ttl_s=86
 class MandateChecker:
     """Checks every payment in a session against the mandate. Pure rules, no model."""
 
-    def __init__(self):
-        self.seen_jti: dict[str, str] = {}   # jti -> session_id that first used it
+    def __init__(self, replay=None):
+        """replay: optional shared store with .claim(jti, session_id) -> owning session id (Redis in production)."""
+        self.replay = replay
+        self.seen_jti: dict[str, str] = {}   # in-process fallback: jti -> session_id that first used it
 
     def check(self, session, now=None):
         """Returns (claims or None, reasons, would_pass). Empty reasons = within mandate."""
@@ -63,7 +65,8 @@ class MandateChecker:
         if m["exp"] < now:
             reasons.append("R05 mandate expired")
             would_pass.append("a mandate that has not expired")
-        first = self.seen_jti.setdefault(m["jti"], session.session_id)
+        first = (self.replay.claim(m["jti"], session.session_id) if self.replay
+                 else self.seen_jti.setdefault(m["jti"], session.session_id))
         if first != session.session_id:
             reasons.append("R10 mandate already used in another session (replay)")
         pays = session.payments()

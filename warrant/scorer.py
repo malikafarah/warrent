@@ -67,12 +67,12 @@ REASONS = {
 
 
 class Scorer:
-    def __init__(self, path=None):
+    def __init__(self, path=None, replay=None):
         b = pickle.load(open(path or DATA.parent / "models" / "warrant.pkl", "rb"))
         self.__dict__.update(b)
         self.users = load_users()
         self.fit = IntentFit(self.users)
-        self.mandates = MandateChecker()
+        self.mandates = MandateChecker(replay)
         # warm-up: the first predict call pays one-time init (thread pools, JIT); do it at start-up
         # so the first live request is as fast as the rest
         Z = pd.DataFrame([{c: 0.0 for c in self.columns}])

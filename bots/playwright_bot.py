@@ -14,7 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-BASE = "http://localhost:8000"
+BASE = os.environ.get("BANK_URL", "http://localhost:3000")   # the Next.js mock bank (it proxies /api to FastAPI)
 
 
 def human_move(page, x, y, steps=None):
