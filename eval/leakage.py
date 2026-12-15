@@ -16,7 +16,7 @@ def audit(train_x: pd.DataFrame, train_y: pd.Series, test_x: pd.DataFrame, test_
     out = []
     cols = [c for c in train_x.columns if c in test_x.columns]
     present = [c for c in CLASSES if (test_y == c).any()] if task == "actor" else None
-    if test_y.nunique() < 2 or len(train_x) == 0:
+    if test_y.nunique() < 2 or train_y.nunique() < 2 or len(train_x) == 0:
         return {"task": task, "status": "not attempted", "top": [], "warn": False}
     for c in cols:
         tr, te = train_x[[c]].fillna(0.0).to_numpy(), test_x[[c]].fillna(0.0).to_numpy()
@@ -34,8 +34,10 @@ def audit(train_x: pd.DataFrame, train_y: pd.Series, test_x: pd.DataFrame, test_
     out.sort(key=lambda t: -t[1])
     limit = ACTOR_WARN if task == "actor" else FRAUD_WARN
     warn = bool(out) and out[0][1] >= limit
+    what = ("tells simulated sessions from real ones" if task.startswith("origin") else
+            "nearly solves the task")
     return {"task": task, "status": "measured" if out else "not attempted", "metric":
             "macro-F1" if task == "actor" else "ROC-AUC", "threshold": limit, "warn": warn,
             "top": [{"feature": f, "score": s} for f, s in out[:top]],
-            "message": (f"WARNING: '{out[0][0]}' alone scores {out[0][1]:.3f}; the task may be nearly solved by "
-                        "one feature, so check the data generator.") if warn else ""}
+            "message": (f"WARNING: '{out[0][0]}' alone scores {out[0][1]:.3f} and {what}; check the data "
+                        "generator.") if warn else ""}

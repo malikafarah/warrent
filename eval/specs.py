@@ -7,7 +7,6 @@ import pandas as pd
 from eval import metrics as M
 
 Slice = Callable[[pd.DataFrame], pd.DataFrame]
-CostFn = Callable[[str, float, bool], float]
 BUDGET_MS = 100.0
 
 
@@ -25,7 +24,10 @@ def _unseen_model(d): return d[(d.split == "heldout") & d.unseen_model]
 
 def _unseen_model_actor(d):
     """Sessions of the unseen agent model plus the test humans and bots, so every class is present."""
-    return pd.concat([_unseen_model(d), _std(d)[_std(d).actor_true != "llm_agent"]])
+    unseen = _unseen_model(d)
+    if unseen.empty:
+        return unseen
+    return pd.concat([unseen, _std(d)[_std(d).actor_true != "llm_agent"]])
 
 
 def _with_both_classes(d, unseen):
@@ -59,7 +61,7 @@ def _honest_agents(d): return _test(d)[(_test(d).actor_true == "llm_agent") & ~_
 def _honest_humans(d): return _test(d)[(_test(d).actor_true == "human") & ~_test(d).fraud_true]
 
 
-def build_specs(cost_fn: CostFn) -> list[Spec]:
+def build_specs() -> list[Spec]:
     S: list[Spec] = []
     rule_f1 = lambda d, _: M.macro_f1(d, "actor_rule")
     S.append(Spec("actor.macro_f1", "Actor macro-F1 (no hard mode)", _std, "test split, hard mode 0",
@@ -71,6 +73,11 @@ def build_specs(cost_fn: CostFn) -> list[Spec]:
     for lvl in (1, 2, 3, 4):
         S.append(Spec(f"actor.macro_f1.hard{lvl}", f"Actor macro-F1, hard mode level {lvl}", _hard(lvl),
                       f"test split, hard mode {lvl}", M.macro_f1, rule_f1, "webdriver/headless rule"))
+    for lvl in (1, 2, 3, 4):
+        for c in ("scripted_bot", "llm_agent"):
+            S.append(Spec(f"actor.recall.{c}.hard{lvl}", f"Recall {c}, hard mode level {lvl}", _hard(lvl),
+                          f"test split, hard mode {lvl}", lambda d, c=c: M.recall(d, c),
+                          lambda d, _, c=c: M.recall(d, c, "actor_rule"), "webdriver/headless rule"))
     S.append(Spec("actor.recall.agent.hard_any", "LLM-agent recall, any hard mode", _hard_any,
                   "test split, hard mode 1 to 4", lambda d: M.recall(d, "llm_agent"),
                   lambda d, _: M.recall(d, "llm_agent", "actor_rule"), "webdriver/headless rule"))
@@ -97,8 +104,23 @@ def build_specs(cost_fn: CostFn) -> list[Spec]:
         S.append(Spec(f"fraud.pr_auc{tag}", f"Fraud PR-AUC{'' if what == 'test' else ', ' + what}", sl, desc,
                       M.pr_auc, lambda d, _: M.pr_auc(d, "rule_score"), "strong simple rule"))
 
-    cost = lambda col: (lambda d: M.cost_per_1000(d, col, cost_fn))
-    cb = lambda col: (lambda d, _: M.cost_per_1000(d, col, cost_fn))
+    for what, sl, desc in (("test", _test, "test split"),
+                           ("heldout_model", _unseen_model_fraud, "unseen agent model (+ test class fill)"),
+                           ("heldout_attack", _unseen_attack_fraud, "unseen attack (+ test legitimate)")):
+        tag = "" if what == "test" else f".{what}"
+        nb = _without("payee_breach", sl)
+        for m, fn in (("roc_auc", M.roc_auc), ("pr_auc", M.pr_auc)):
+            S.append(Spec(f"fraud.{m}.no_payee_breach{tag}", f"Fraud {m.upper().replace('_', '-')}, no payee breach"
+                          f"{'' if what == 'test' else ', ' + what}", nb, desc + ", sessions without a payee breach",
+                          fn, lambda d, _, m=m: getattr(M, m)(d, "rule_score"), "strong simple rule"))
+    nb_all = _without("mandate_breach", _test)
+    for m, fn in (("roc_auc", M.roc_auc), ("pr_auc", M.pr_auc)):
+        S.append(Spec(f"fraud.{m}.no_mandate_breach", f"Fraud {m.upper().replace('_', '-')}, no mandate breach at all",
+                      nb_all, "test split, sessions with no breach or invalid mandate", fn,
+                      lambda d, _, m=m: getattr(M, m)(d, "rule_score"), "strong simple rule"))
+
+    cost = lambda col: (lambda d: M.cost_per_1000(d, col))
+    cb = lambda col: (lambda d, _: M.cost_per_1000(d, col))
     S.append(Spec("cost.per_1000", "Cost per 1,000 sessions (Rs)", _test, "test split", cost("action"),
                   cb("allow_all"), "allow-all"))
     S.append(Spec("cost.per_1000.vs_round1_rule", "Cost per 1,000 sessions (Rs), vs Round 1 rule", _test,
@@ -124,15 +146,18 @@ def build_specs(cost_fn: CostFn) -> list[Spec]:
     S.append(Spec("reasons.share", "Share of decisions with reason codes", _all, "all scored sessions",
                   lambda d: float((d.n_reasons >= 1).mean()) if len(d) else None, lambda d, _: 1.0,
                   "target 100%", ci=False))
-    S.append(Spec("mandate.breaches_allowed", "Mandate breaches allowed or stepped up", _all,
-                  "all scored sessions", lambda d: float(_breach_leaks(d)) if len(d) else None,
-                  lambda d, _: float(d.mandate_status.isin(["breach", "invalid"]).sum()),
+    S.append(Spec("mandate.breaches_allowed", "Breached payments allowed or stepped up", _all,
+                  "all scored sessions", lambda d: float(d.leaks.sum()) if len(d) else None,
+                  lambda d, _: float(d.breach_payments_all.sum()),
                   "allow-all (every breach goes through)", ci=False))
     return S
 
 
-def _breach_leaks(d: pd.DataFrame) -> int:
-    return int((d.mandate_status.isin(["breach", "invalid"]) & d.action.isin(["allow", "step_up"])).sum())
+def _without(col: str, sl: Slice) -> Slice:
+    def inner(d):
+        x = sl(d)
+        return x[~x[col]]
+    return inner
 
 
 def _not_allowed_honest_human(d: pd.DataFrame) -> float | None:

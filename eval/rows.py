@@ -16,11 +16,17 @@ def metric_rows(frame: pd.DataFrame, specs: list[Spec], *, n_boot: int, seed: in
             if ids is not None and s.id not in ids:
                 continue
             sub = s.slice(dog)
+            assert sub.empty or (sub.og == og).all(), "a row mixed origins"
             n, g = len(sub), int(sub.group.nunique()) if len(sub) else 0
             value = s.fn(sub) if n else None
             base = s.baseline(sub, dog) if (s.baseline and n) else None
             if value is None:
-                test_set = f"{og}: {s.desc}: no sessions" if n == 0 else f"{og}: {s.desc}: n={n}, one class only"
+                if n == 0:
+                    test_set = f"{og}: {s.desc}: no sessions"
+                elif s.id.startswith("actor.macro_f1"):
+                    test_set = f"{og}: {s.desc}: n={n}; macro-F1 needs all three classes, missing {', '.join(M.missing_classes(sub))}"
+                else:
+                    test_set = f"{og}: {s.desc}: n={n}, one class only"
                 rows.append(_row(s, og, None, test_set, base, "not attempted", n, g, None))
                 continue
             ci = M.bootstrap_ci(sub, s.fn, f"{og}/{s.id}", n_boot=n_boot, seed=seed) if s.ci else None

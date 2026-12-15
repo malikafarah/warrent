@@ -45,6 +45,8 @@ def render(res: dict) -> str:
          "class in that slice; they are marked `not attempted`. Real sessions (volunteer, browser) and simulated "
          "sessions are never mixed in one number. The headline is the real origin.")
     L = ["# Warrant evaluation results", "", intro, ""]
+    if res.get("errors"):
+        L += ["## Errors", ""] + [f"- {e}" for e in res["errors"]] + [""]
     if res["warnings"]:
         L += ["## Warnings", ""] + [f"- {w}" for w in res["warnings"]] + [""]
     if res["notes"]:
@@ -57,9 +59,12 @@ def render(res: dict) -> str:
         L.append(f"| {o} | {n} | {d['groups'][o]} | {a.get('human', 0)} | {a.get('scripted_bot', 0)} | "
                  f"{a.get('llm_agent', 0)} | {d['fraud'][o]['fraud']} |")
     sa = res["tables"]["split_audit"]
-    audit = (f"Groups in both train and test: {len(sa['group_overlap'])} (must be 0). Unseen agent models in held-out: "
+    audit = (f"Groups in both train and test: {len(sa['group_overlap'])} (must be 0). Groups in both test and "
+             f"held-out: {', '.join(sa['test_heldout_overlap']) or 'none'}. Groups in both held-out and train: "
+             f"{', '.join(sa['heldout_train_overlap']) or 'none'}. Unseen agent models in held-out: "
           f"{', '.join(sa['unseen_sources']) or 'none'}. Unseen attacks: {', '.join(sa['unseen_attacks']) or 'none'}.")
     L += ["", audit, ""]
+    L += ["## How cost is counted", "", res.get("replay_rule", ""), ""]
     main_rows = [r for r in res["metrics"] if not r["id"].startswith(("ablation.", "leakage."))]
     for og, title in (("real", "Headline: real sessions (volunteer and browser)"), ("simulated", "Simulated sessions")):
         L += [f"## {title}", ""] + _table([r for r in main_rows if r["origin"] == og]) + [""]
@@ -91,12 +96,12 @@ def render(res: dict) -> str:
     if leak:
         L += ["", "## Leakage audit: best single feature", ""] + _table(leak)
         for og, t in res["tables"].get("leakage", {}).items():
-            for task in ("actor", "fraud"):
-                top = t[task].get("top", [])
+            for task, v in t.items():
+                top = v.get("top", [])
                 if top:
                     L += ["", f"{og} {task} top features: " + ", ".join(f"{x['feature']} {x['score']:.3f}" for x in top)]
-                if t[task].get("warn"):
-                    L += ["", f"**{t[task]['message']}**"]
+                if v.get("warn"):
+                    L += ["", f"**{v['message']}**"]
     abl = [r for r in res["metrics"] if r["id"].startswith("ablation.")]
     if abl:
         L += ["", "## Ablations (baseline column is the full model)", ""] + _table(abl)

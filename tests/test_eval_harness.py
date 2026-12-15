@@ -98,7 +98,8 @@ def run(records=None, **kw):
     scorer = kw.pop("scorer", None) or FakeScorer(truth)
 
     def feature_fn(rec, dec):
-        return {"leak": float(["human", "scripted_bot", "llm_agent"].index(rec.label.actor)), "n": noise(rec.session.session_id, "f")}, {"r": float(rec.label.fraud)}
+        return {"leak": float(["human", "scripted_bot", "llm_agent"].index(rec.label.actor)), "n": noise(rec.session.session_id, "f"),
+                "is_sim": float(rec.label.origin == "simulated")}, {"r": float(rec.label.fraud)}
 
     args = {"make_scorer": lambda d: scorer, "split_fn": fake_split, "cost_fn": brief_cost, "profiles": PROFILES,
             "model_dir": None, "feature_fn": feature_fn, "trainer": None, "n_boot": 10, "seed": 1}
@@ -114,7 +115,8 @@ def test_results_shape_and_origins_separate():
     for m in res["metrics"]:
         assert {"id", "name", "value", "test_set", "baseline", "status"} <= set(m)
         assert m["status"] in ("measured", "not attempted")
-        assert m["origin"] in ("real", "simulated") and m["id"].endswith(m["origin"])
+        assert m["origin"] in ("real", "simulated", "pooled") and m["id"].endswith(m["origin"])
+        assert m["origin"] != "pooled" or m["id"].startswith("leakage.")
         assert (m["value"] is None) == (m["status"] == "not attempted")
     json.dumps(res)
     real = {m["id"]: m for m in res["metrics"]}["actor.macro_f1.real"]
@@ -136,17 +138,16 @@ def test_breach_allowed_is_reported_and_clean_run_is_zero():
     recs = dataset()
     truth = {r.session.session_id: r.label for r in recs}
     bad = run(recs, scorer=FakeScorer(truth, leak_breach=True))
-    assert any("breaches were allowed" in w for w in bad["warnings"])
+    assert any("allowed or stepped up" in e for e in bad["errors"])
 
 
 def test_cost_policies_and_honest_baseline():
     res = run()
     cost = res["tables"]["cost"]["simulated"]
     assert set(cost) >= {"allow_all", "round1_rule", "strong_rule", "action", "beats_strong_rule"}
-    t = pd.DataFrame({"action": ["allow", "block"], "allow_all": ["allow"] * 2, "amount": [100.0, 200.0],
-                      "fraud_true": [True, False]})
-    assert M.cost_per_1000(t, "allow_all", brief_cost) == 1000 * (100 + 0) / 2
-    assert M.cost_per_1000(t, "action", brief_cost) == 1000 * (100 + 500) / 2
+    t = pd.DataFrame({"cost_action": [100.0, 500.0], "cost_allow_all": [100.0, 0.0]})
+    assert M.cost_per_1000(t, "allow_all") == 1000 * 50
+    assert M.cost_per_1000(t, "action") == 1000 * 300
 
 
 def test_rules():
@@ -224,4 +225,160 @@ def test_deterministic_and_render(tmp_path):
 def test_macro_f1_and_recall():
     d = pd.DataFrame({"actor_true": ["human", "human", "llm_agent"], "actor_pred": ["human", "llm_agent", "llm_agent"]})
     assert M.recall(d, "human") == 0.5 and M.recall(d, "scripted_bot") is None
-    assert M.macro_f1(d) == pytest.approx((2 / 3 + 2 / 3) / 2)
+    assert M.macro_f1(d) is None  # scripted_bot is absent
+    d3 = pd.DataFrame({"actor_true": ["human", "human", "llm_agent", "scripted_bot"],
+                       "actor_pred": ["human", "llm_agent", "llm_agent", "scripted_bot"]})
+    assert M.macro_f1(d3) == pytest.approx((2 / 3 + 2 / 3 + 1) / 3)
+
+
+# ---- review fixes ----
+
+def multi_record(i, amounts, *, fraud, mandate=None, origin="simulated"):
+    evs = [Event(ts=k, type="transaction", amount=a, payee="newp") for k, a in enumerate(amounts)]
+    ses = Session(session_id=f"m{i}", user_id="U1", mandate=mandate, events=evs)
+    lab = Label(actor="llm_agent", fraud=fraud, source="agent:alpha", origin=origin, group=f"test-m{i}")
+    return Record(session=ses, label=lab)
+
+
+class SeqScorer:
+    """Action depends on how many payments the session holds so far."""
+
+    def __init__(self, plan, ledger=None):
+        self.plan = plan
+        if ledger is not None:
+            self.ledger = ledger
+        self.seen = []
+
+    def score(self, session, now_s=None, *, ablate=()):
+        n = len(session.payments())
+        self.seen.append((session.session_id, n, getattr(getattr(self, "ledger", None), "rows", None) and len(self.ledger.rows)))
+        action = self.plan[min(n, len(self.plan)) - 1] if n else "allow"
+        return Decision(session_id=session.session_id, actor="llm_agent", class_probs={"llm_agent": 1.0},
+                        unknown_automation=False, trust=50, fraud_p=0.5, action=action, amount=0.0,
+                        mandate=MandateResult(), reasons=[Reason(code="x", text="x")], would_pass=[],
+                        components={}, latency_ms=1.0)
+
+
+def replay_frame(recs, scorer):
+    from eval.frame import build_frame
+    from eval.replay import replay_all
+    items = [("test", r) for r in recs]
+    rps = replay_all(scorer, items, lambda r: 1.0)
+    return build_frame([(s, r, rp) for (s, r), rp in zip(items, rps, strict=True)], PROFILES, set(), set(), brief_cost)
+
+
+def test_replay_stops_after_hold_and_charges_own_payment():
+    fr = replay_frame([multi_record(1, [1000, 2000, 4000], fraud=True)], SeqScorer(["allow", "hold", "allow"]))
+    row = fr.iloc[0]
+    assert row.payments_reached == 2 and row.action == "hold"
+    assert row.cost_action == pytest.approx(1.0 * 1000 + 0.1 * 2000)  # third payment never made
+    assert row.cost_allow_all == pytest.approx(7000)
+    assert row.round1_rule == "allow"  # no payment is over Rs 5,000
+
+
+def test_replay_round1_rule_per_payment_and_honest_friction_once():
+    fr = replay_frame([multi_record(1, [1000, 6000, 9000], fraud=True)], SeqScorer(["allow"] * 3))
+    row = fr.iloc[0]
+    assert row.round1_rule == "hold" and row.payments_reached == 3
+    assert row.cost_round1_rule == pytest.approx(1000 + 0.1 * 6000)  # held at payment 2, own amount
+    fr = replay_frame([multi_record(2, [100, 100, 100], fraud=False)], SeqScorer(["step_up", "step_up", "hold"]))
+    row = fr.iloc[0]
+    assert row.action == "hold" and row.cost_action == 150.0  # one charge, most severe action
+
+
+def test_replay_ledger_counts_paid_payments_once():
+    import jwt
+
+    from warrant.mandate import MemoryLedger
+    token = jwt.encode({"jti": "j1"}, "k" * 32, algorithm="HS256")
+    ledger = MemoryLedger()
+    sc = SeqScorer(["allow", "allow", "hold"], ledger)
+    replay_frame([multi_record(1, [10, 10, 10], fraud=False, mandate=token)], sc)
+    assert ledger.count("j1", 0) == 0, "the live ledger is restored after the replay"
+    from eval.replay import replay_all
+    inner = MemoryLedger()
+    seen = []
+
+    class Spy(SeqScorer):
+        def score(self, session, now_s=None, *, ablate=()):
+            seen.append(self.ledger.count("j1", 0))
+            return super().score(session, now_s, ablate=ablate)
+
+    spy = Spy(["allow", "allow", "hold"], inner)
+    recs = [multi_record(1, [10, 10, 10], fraud=False, mandate=token), multi_record(2, [10], fraud=False, mandate=token)]
+    replay_all(spy, [("test", r) for r in recs], lambda r: 1.0)
+    # session 1: four scorings (whole + 3 prefixes) see 0 recorded; it paid 2 payments; session 2 sees 2
+    assert seen[:4] == [0, 0, 0, 0] and seen[4:] == [2, 2]
+
+
+def test_macro_f1_needs_all_three_classes_and_recall_still_shows():
+    recs = [r for r in dataset() if r.label.actor != "llm_agent" or r.label.origin == "simulated"]
+    res = run(recs)
+    ids = {m["id"]: m for m in res["metrics"]}
+    assert ids["actor.macro_f1.real"]["status"] == "not attempted"
+    assert "missing llm_agent" in ids["actor.macro_f1.real"]["test_set"]
+    assert ids["actor.recall.human.real"]["status"] == "measured"
+    assert ids["actor.macro_f1.heldout_model.real"]["status"] == "not attempted"
+    assert ids["actor.macro_f1.simulated"]["status"] == "measured"
+
+
+def test_simulated_humans_never_fill_real_rows():
+    recs = [r for r in dataset() if r.label.origin != "volunteer"]  # real has no humans; simulated does
+    res = run(recs)
+    ids = {m["id"]: m for m in res["metrics"]}
+    assert ids["actor.macro_f1.real"]["status"] == "not attempted"
+    assert ids["actor.recall.human.real"]["status"] == "not attempted"
+    assert ids["actor.macro_f1.simulated"]["status"] == "measured"
+    from eval.rows import metric_rows
+    from eval.specs import build_specs
+    fr = replay_frame([multi_record(1, [10], fraud=False)], SeqScorer(["allow"]))
+    fr["og"] = "simulated"
+    with pytest.raises(AssertionError):  # a slice that mixed origins is refused
+        import eval.specs as sp
+        spec = sp.Spec("x", "x", lambda d: pd.concat([d, d.assign(og="real")]), "x", lambda d: 1.0)
+        metric_rows(fr, [spec] + build_specs()[:0], n_boot=0, seed=0)
+
+
+def test_pooled_actor_and_origin_leakage_warn():
+    res = run()
+    pooled = res["tables"]["leakage"]["pooled"]
+    assert pooled["actor"]["warn"]
+    assert pooled["origin_human"]["warn"]  # is_sim alone separates simulated humans from volunteers
+    assert pooled["origin"]["top"][0]["feature"] == "is_sim"
+    assert any("tells simulated sessions from real ones" in w for w in res["warnings"])
+    assert "leakage.origin_human.best_single_feature.pooled" in {m["id"] for m in res["metrics"]}
+
+
+def test_fraud_auc_without_payee_breach_drops_breach_sessions():
+    from eval.specs import build_specs
+    spec = next(s for s in build_specs() if s.id == "fraud.roc_auc.no_payee_breach")
+    df = pd.DataFrame({"split": ["test"] * 4, "group": list("abcd"), "fraud_true": [True, True, False, False],
+                       "payee_breach": [True, False, False, False], "fraud_p": [.9, .8, .1, .2],
+                       "rule_score": [1.0, 0.0, 0.0, 0.0]})
+    sub = spec.slice(df)
+    assert list(sub.group) == ["b", "c", "d"] and spec.fn(sub) == 1.0
+    assert spec.baseline(sub, df) == 0.5  # the rule no longer ranks anything
+
+
+def test_split_overlap_rules():
+    from eval.run import split_audit
+
+    def rec(i, g):
+        return make_record(i, "simulated", "human", False, split="x", group=g)
+
+    sa = split_audit([rec(1, "a"), rec(2, "b")], [rec(3, "b")], [rec(4, "a"), rec(5, "c")], set(), set())
+    assert sa["group_overlap"] == ["b"] and sa["heldout_train_overlap"] == ["a"] and sa["test_heldout_overlap"] == []
+    sa = split_audit([rec(1, "a")], [rec(3, "c")], [rec(4, "c")], set(), set())
+    assert sa["test_heldout_overlap"] == ["c"]
+
+
+def test_overlap_is_an_error_in_the_run():
+    recs = dataset()
+    shared = next(r for r in recs if r.label.group.startswith("test"))
+    recs.append(make_record(9999, "simulated", "human", False, split="train", group=shared.label.group))
+    res = run(recs, split_fn=lambda rs: (
+        [r for r in rs if r.session.session_id == "s9999" or r.label.group.startswith("train")],
+        [r for r in rs if r.label.group.startswith("test") and r.session.session_id != "s9999"],
+        [r for r in rs if r.label.heldout]))
+    assert any("both train and test" in e for e in res["errors"])
+    assert "## Errors" in render(res)
