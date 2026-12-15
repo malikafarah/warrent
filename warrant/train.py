@@ -65,19 +65,19 @@ def main():
     y_actor = mtr.actor.map({c: i for i, c in enumerate(CLASSES)})
 
     detector = lgb.LGBMClassifier(objective="multiclass", n_estimators=250, learning_rate=0.05,
-                                  num_leaves=15, min_child_samples=10, verbose=-1)
+                                  num_leaves=15, min_child_samples=10, verbose=-1, n_jobs=1)
     detector.fit(Xtr, y_actor)
 
-    novelty = IsolationForest(n_estimators=200, contamination=0.02, random_state=0)
+    novelty = IsolationForest(n_estimators=60, contamination=0.02, random_state=0)
     novelty.fit(Xtr[mtr.actor == "human"])
 
     base = lgb.LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15,
-                              min_child_samples=10, verbose=-1)
-    fraud = CalibratedClassifierCV(base, method="sigmoid", cv=5)
+                              min_child_samples=10, verbose=-1, n_jobs=1)
+    fraud = CalibratedClassifierCV(base, method="sigmoid", cv=3)
     fraud.fit(Xtr, mtr.fraud)
     # an uncalibrated twin used only for fast SHAP explanations
     explainer_model = lgb.LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15,
-                                         min_child_samples=10, verbose=-1).fit(Xtr, mtr.fraud)
+                                         min_child_samples=10, verbose=-1, n_jobs=1).fit(Xtr, mtr.fraud)
 
     MODELS.mkdir(exist_ok=True)
     pickle.dump({"columns": list(X.columns), "detector": detector, "novelty": novelty,

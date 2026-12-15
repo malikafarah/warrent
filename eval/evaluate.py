@@ -32,7 +32,7 @@ def cost_per_1000(actions, amounts, fraud):
 
 def fraud_model(Xtr, y):
     base = lgb.LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15,
-                              min_child_samples=10, verbose=-1)
+                            min_child_samples=10, verbose=-1)
     return CalibratedClassifierCV(base, method="sigmoid", cv=5).fit(Xtr, y)
 
 
@@ -94,7 +94,7 @@ def main():
                     ("Unseen tool skyvern", res[res.source == "skyvern"])]:
         if d.fraud_true.nunique() == 2:
             w(f"| {name} | {len(d)} | {int(d.fraud_true.sum())} | {roc_auc_score(d.fraud_true, d.fraud_p):.3f} | "
-              f"{average_precision_score(d.fraud_true, d.fraud_p):.3f} |")
+                f"{average_precision_score(d.fraud_true, d.fraud_p):.3f} |")
 
     # --- cost
     w("\n## 3 Cost (₹ per 1,000 sessions, lower is better)\n| Policy | ₹ / 1,000 | fraud allowed | honest agents stopped or stepped up |\n|---|---|---|---|")
@@ -134,8 +134,8 @@ def main():
         use_rule = "mandate check" not in name
         acts = [decide(pi, A, mandate_breach=bool(b) and use_rule) for pi, A, b in zip(p, res.amount, breach)]
         w(f"| {name} | {roc_auc_score(res.fraud_true, p):.3f} | {average_precision_score(res.fraud_true, p):.3f} | "
-          f"{cost_per_1000(acts, res.amount, res.fraud_true):,.0f} |")
-    OUT.write_text("\n".join(L) + "\n")
+            f"{cost_per_1000(acts, res.amount, res.fraud_true):,.0f} |")
+    OUT.write_text("\n".join(L) + "\n", encoding="utf-8")
     print("\n".join(L))
 
 

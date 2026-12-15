@@ -73,6 +73,12 @@ class Scorer:
         self.users = load_users()
         self.fit = IntentFit(self.users)
         self.mandates = MandateChecker()
+        # warm-up: the first predict call pays one-time init (thread pools, JIT); do it at start-up
+        # so the first live request is as fast as the rest
+        Z = pd.DataFrame([{c: 0.0 for c in self.columns}])
+        for _ in range(3):
+            self.detector.predict_proba(Z); self.novelty.predict(Z)
+            self.fraud.predict_proba(Z); self.explainer_model.predict(Z, pred_contrib=True)
 
     def score(self, session, now=None, ablate=()):
         t0 = time.perf_counter()

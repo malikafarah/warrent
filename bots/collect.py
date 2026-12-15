@@ -37,7 +37,7 @@ if __name__ == "__main__":
             d = json.loads((DATA / "live" / f"{sid}.json").read_text())
             d.pop("result", None)
             d["label"] = {"actor": actor, "fraud": int(fraud), "source": source,
-                          "attack": "injected_payee" if fraud else None, "hard_mode": hard,
-                          "group": f"{source}-{i % 4}", "assistive": False}
+                        "attack": "injected_payee" if fraud else None, "hard_mode": hard,
+                        "group": f"{source}-{i % 4}", "assistive": False}
             out.write(json.dumps(d) + "\n"); out.flush()
             print(source, "fraud" if fraud else "legit", sid)

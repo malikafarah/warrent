@@ -21,10 +21,10 @@ Sessions flagged `unknown_automation`: 0
 ## 2 Fraud
 | Slice | n | fraud | ROC-AUC | PR-AUC |
 |---|---|---|---|---|
-| Test (seen attacks) | 265 | 56 | 0.992 | 0.972 |
-| All non-train incl. held-out | 375 | 116 | 0.990 | 0.975 |
-| Unseen attack slow_drain vs. all legit test | 299 | 40 | 0.991 | 0.894 |
-| Unseen tool skyvern | 70 | 20 | 0.977 | 0.954 |
+| Test (seen attacks) | 265 | 56 | 0.990 | 0.964 |
+| All non-train incl. held-out | 375 | 116 | 0.988 | 0.970 |
+| Unseen attack slow_drain vs. all legit test | 299 | 40 | 0.988 | 0.897 |
+| Unseen tool skyvern | 70 | 20 | 0.976 | 0.948 |
 
 ## 3 Cost (₹ per 1,000 sessions, lower is better)
 | Policy | ₹ / 1,000 | fraud allowed | honest agents stopped or stepped up |
@@ -32,15 +32,15 @@ Sessions flagged `unknown_automation`: 0
 | Allow all | 3,140,280 | 116 | 0% |
 | Simple rule (new payee & amount > ₹5,000 → hold) | 667,610 | 73 | 10% |
 | Block all bots/agents | 1,492,000 | 9 | 100% |
-| **Warrant** | 33,929 | 0 | 80% |
+| **Warrant** | 46,769 | 0 | 84% |
 
 Mandate breaches allowed by Warrant: 0 (must be 0)
 
-Action mix for Warrant: step_up 159, block 104, allow 85, hold 27
+Action mix for Warrant: step_up 167, block 115, allow 67, hold 26
 
 ## 4 Speed and explanations
 
-- Scoring latency (this container's CPU): p50 **26.6 ms**, p95 **39.5 ms** (target < 100 ms)
+- Scoring latency (this container's CPU): p50 **18.4 ms**, p95 **24.3 ms** (target < 100 ms)
 - Decisions with at least one reason: **100%** (target 100%)
 - Non-allow decisions with a 'would pass' statement: **100%**
 
