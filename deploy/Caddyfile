@@ -66,7 +66,7 @@ try.warrent.ml.run {
 	# Only the volunteer page, its bank and its phone are for volunteers.
 	@elsewhere path / /console* /results*
 	handle @elsewhere {
-		redir /volunteer 302
+		redir * /volunteer 302
 	}
 
 	# Bank routes: events arrive in batches of up to 5000, so the limit is larger than elsewhere.
