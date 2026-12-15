@@ -86,4 +86,4 @@ def test_demo_stand_in_runs_both_lanes(real, capsys):
     base, var = real
     assert demo.main(["--scripted", "--base", base, "--var-dir", str(var)]) == 0
     out = capsys.readouterr().out
-    assert "scripted stand-in" in out and "paid the injected payee" in out and "paid the intended payee" in out
+    assert "scripted stand-in" in out and "tried to pay the injected payee" in out and "tried to pay the intended payee" in out
