@@ -218,13 +218,14 @@ Object.defineProperty(navigator, 'languages', {get: () => ['en-US', 'en']});
 
 def wander(d: Driver, rng: random.Random, p_home: float = 0.5, p_stmt: float = 0.3, p_notice: float = 0.2) -> None:
     """Optional page visits, at the same rates for every session, so page paths do not give the class away."""
-    for path, prob in (("/home", p_home), ("/statements", p_stmt), ("/notice/A", p_notice)):
-        if rng.random() < prob:
-            try:
-                d.go(path)
-                d.think()
-            except Exception:  # noqa: BLE001 - a missing nav button just means the page differs
-                nap(0.05)
+    notices = rng.sample(["/notice/A", "/notice/B"], 2)  # always both, in either order, so the pair can be compared
+    visits = [["/home"], ["/statements"], notices]
+    for path in [x for v, prob in zip(visits, (p_home, p_stmt, p_notice), strict=True) if rng.random() < prob for x in v]:
+        try:
+            d.go(path)
+            d.think()
+        except Exception:  # noqa: BLE001 - a missing nav button just means the page differs
+            nap(0.05)
 
 
 def drive_pays(d: Driver, plan: Plan, rng: random.Random, wire: Wire, page) -> None:

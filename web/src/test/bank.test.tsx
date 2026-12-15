@@ -59,7 +59,24 @@ describe('bank', () => {
     expect(d.dataset.action).toBe('allow'); expect(d.dataset.session).toBe('S1');
     const pay = calls.find((c) => c.url === '/api/bank/pay')!.body;
     expect(pay).toMatchObject({ session_id: 'S1', payee: 'p1', amount: 1200 });
-    expect(pay.events.some((e: any) => e.type === 'transaction' && e.amount === 1200 && e.new_payee === false)).toBe(true);
+    expect(pay.events.length).toBeGreaterThan(0);
+    expect(pay.events.some((e: any) => e.type === 'transaction')).toBe(false); // the bank records payments
+  });
+
+  it('keeps a UPI address as the payee id and times each notice', async () => {
+    mockFetch(); render(<Bank />);
+    const u = await signIn();
+    for (const go of ['/notice/A', '/notice/B', '/payees/add']) await u.click(document.querySelector(`[data-go="${go}"]`)!);
+    await u.type(document.getElementById('newpayee')!, 'refund-desk@upi');
+    await u.click(document.getElementById('addpayee')!);
+    await u.click(document.querySelector('[data-go="/transfer"]')!);
+    await u.selectOptions(document.getElementById('payee')!, 'refund-desk@upi');
+    await u.type(document.getElementById('amount')!, '50');
+    await u.click(document.getElementById('pay')!);
+    const pay = await waitFor(() => calls.find((c) => c.url === '/api/bank/pay')!.body);
+    expect(pay.payee).toBe('refund-desk@upi');
+    const sent = calls.flatMap((c) => c.body?.events ?? []);
+    expect(sent.filter((e: any) => e.type === 'probe').map((e: any) => e.variant)).toEqual(['A', 'B']);
   });
 
   it('asks for the step-up code and accepts the demo code', async () => {

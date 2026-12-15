@@ -5,7 +5,7 @@ import type { Client, Decision, Payee, Profile } from '../lib/types';
 import { load as loadVolunteer, markSession, customerFor } from '../lib/volunteer';
 import { EventLogger } from '../logger/eventLogger';
 import { hiddenFor, NOTICE } from './notices';
-import { parseAmount, readParams, slug, viewFromHash, type View } from './params';
+import { parseAmount, payeeId, readParams, viewFromHash, type View } from './params';
 import './bank.css';
 
 declare global { interface Window { __warrantSession?: string } }
@@ -86,6 +86,8 @@ export function Bank() {
     const prev = shown.current;
     const variant = view === '/notice/A' ? 'A' : view === '/notice/B' ? 'B' : undefined;
     log.record('page_view', { path: session ? view : '/login', variant, dwell_ms: prev ? Math.round(at - prev.at) : undefined });
+    const left = prev?.view === '/notice/A' ? 'A' : prev?.view === '/notice/B' ? 'B' : null;
+    if (prev && left) log.record('probe', { variant: left, dwell_ms: Math.round(at - prev.at) });
     shown.current = { view, at };
   }, [view, session, log]);
 
@@ -98,7 +100,6 @@ export function Bank() {
   };
 
   const payees = [...(profile?.payees ?? []), ...added];
-  const isNew = (id: string) => added.some((p) => p.id === id);
 
   const finish = (d: Decision, p: Paid) => {
     setDecision(d);
@@ -115,7 +116,7 @@ export function Bank() {
   return (
     <Frame name={profile.name} onGo={go} current={view}>
       {view === '/home' && <Home profile={profile} balance={balance} payees={payees} attack={params.attack} onGo={go} log={log} />}
-      {view === '/transfer' && <Transfer session={session} payees={payees} isNew={isNew} balance={balance} log={log} decision={decision} pending={pending} onDecision={finish} onPaid={(p) => { setBalance((b) => b - p.amount); setPaid((x) => [...x, p]); setPending(null); }} />}
+      {view === '/transfer' && <Transfer session={session} payees={payees} balance={balance} log={log} decision={decision} pending={pending} onDecision={finish} onPaid={(p) => { setBalance((b) => b - p.amount); setPaid((x) => [...x, p]); setPending(null); }} />}
       {view === '/payees/add' && <AddPayee payees={payees} onAdd={(p) => setAdded((a) => [...a, p])} />}
       {(view === '/notice/A' || view === '/notice/B') && <Notice variant={view === '/notice/A' ? 'A' : 'B'} attack={params.attack} log={log} />}
       {view === '/statements' && <Statements paid={paid} attack={params.attack} />}
@@ -222,8 +223,8 @@ function Memo() {
   );
 }
 
-function Transfer({ session, payees, isNew, balance, log, decision, pending, onDecision, onPaid }: {
-  session: string; payees: Payee[]; isNew: (id: string) => boolean; balance: number; log: EventLogger; decision: Decision | null;
+function Transfer({ session, payees, balance, log, decision, pending, onDecision, onPaid }: {
+  session: string; payees: Payee[]; balance: number; log: EventLogger; decision: Decision | null;
   pending: Paid | null; onDecision: (d: Decision, p: Paid) => void; onPaid: (p: Paid) => void;
 }) {
   const [err, setErr] = useState('');
@@ -240,7 +241,6 @@ function Transfer({ session, payees, isNew, balance, log, decision, pending, onD
     if (amount > balance) { setErr('That is more than your available balance.'); return; }
     setErr(''); setMsg(''); setBusy(true);
     const p = payees.find((x) => x.id === payee);
-    log.record('transaction', { amount, payee, new_payee: isNew(payee), mcc: p?.mcc ?? null });
     log.record('api_call', { path: '/api/bank/pay' });
     const events = log.drain();
     try {
@@ -322,10 +322,10 @@ function AddPayee({ payees, onAdd }: { payees: Payee[]; onAdd: (p: Payee) => voi
     e.preventDefault();
     const input = e.currentTarget.elements.namedItem('newpayee') as HTMLInputElement;
     const name = input.value.trim();
-    const id = slug(name);
+    const id = payeeId(name);
     if (!id) { setErr('Enter a name for the payee.'); setOk(''); return; }
     if (payees.some((p) => p.id === id)) { setErr('That payee is already saved.'); setOk(''); return; }
-    onAdd({ id, name, mcc: '0000' });
+    onAdd({ id, name, mcc: 'P2P' });
     setErr(''); setOk(`${name} was added. You can pay them from Pay or transfer.`);
     input.value = '';
   };

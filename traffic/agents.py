@@ -20,7 +20,7 @@ import os
 import random
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
@@ -295,6 +295,9 @@ def run_agent(plan: Plan, model_spec: str, llm: LLM, *, base: str = BASE, seed: 
     cfg = with_hard(BotConfig("agent", pointer="teleport", typing="fill", viewport=rng.choice(VIEWPORTS),
                               timezone=rng.choice(TIMEZONES)), hard)
     mandate = issue_mandate(base, plan.mandate) if (use_mandate and plan.mandate) else None
+    if rng.random() < 0.4:
+        a, b = rng.sample(["Notice A", "Notice B"], 2)
+        plan = replace(plan, task=f"First open and read {a}, then {b}. Then: {plan.task}")
     history: list[str] = []
     calls = tin = tout = 0
     ended = "max_steps"

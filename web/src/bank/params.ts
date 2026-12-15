@@ -26,6 +26,8 @@ export function parseAmount(s: string): number | null {
   return n > 0 && Number.isFinite(n) ? n : null;
 }
 
-export function slug(name: string): string {
+/** UPI addresses and plain ids are kept as typed; names become a short id. */
+export function payeeId(name: string): string {
+  if (/^[A-Za-z0-9][A-Za-z0-9@._-]{0,63}$/.test(name.trim())) return name.trim();
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 }
