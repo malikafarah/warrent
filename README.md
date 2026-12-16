@@ -8,7 +8,7 @@
 
 A valid signature does not make a payment safe. When an AI agent pays from someone's bank account, Warrant checks who is really acting and whether the payment is what the customer signed for. Each session gets a trust score from 0 to 100, an action (allow, step-up, hold or block) and the reasons.
 
-**Live:** [warrent.ml.run](https://warrent.ml.run) (password protected) · **Slides:** [PDF](docs/deck/v2/Warrant_Deck.pdf) · **Report:** [docs/REPORT.md](docs/REPORT.md) · **Demo steps:** [docs/DEMO.md](docs/DEMO.md)
+**Live:** [warrent.ml.run](https://warrent.ml.run) · **Slides:** [PDF](docs/deck/v2/Warrant_Deck.pdf) · **Report:** [docs/REPORT.md](docs/REPORT.md) · **Demo steps:** [docs/DEMO.md](docs/DEMO.md)
 
 Built for Problem 2, Know Your Agent, at the Perfios x IIT Bombay Techfest 2026 finals by teamPrivateKey(4), TM-90D93BBC28E: Rakesh Kumar Rabha, Pranjal Kumar and Malika Farah.
 

@@ -1,7 +1,7 @@
 # Warrant: Know Your Agent. Technical report
 
 Team: teamPrivateKey(4), TM-90D93BBC28E. Rakesh, Pranjal Kumar, Malika Farah. Problem 2, Know Your Agent. Perfios x IIT Bombay Techfest 2026, Round 2.
-Repository: https://github.com/malikafarah/warrent (branch `main`). Live demo: https://warrent.ml.run (password protected).
+Repository: https://github.com/malikafarah/warrent (branch `main`). Live demo: https://warrent.ml.run.
 Numbers come from `eval/results.json`, `eval/RESULTS.md` (`make eval`), `data/sessions.counts.json` and `models/meta.json`.
 
 **One result first.** We have 60 real human sessions from 2 people, so the brief's minimums are met (1,202 real sessions, 60 humans). But it is two people. One (50 sessions) is in train and the other (10 sessions) is in test. Human recall 1.000 is 10 of 10 sessions from one person the model never saw, and its interval says nothing about people. The 2 people are team members or helpers, not independent or representative. All 60 sessions are honest. We need more people. The 150 simulated humans stay separate and are labelled simulated everywhere.

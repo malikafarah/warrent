@@ -6,11 +6,6 @@
 warrent.ml.run {
 	encode zstd gzip
 
-	# Private until the final model and results are in. Make a hash with `caddy hash-password`.
-	basic_auth {
-		judge PASTE_JUDGE_HASH_HERE
-	}
-
 	request_body {
 		max_size 2MB
 	}
