@@ -22,9 +22,22 @@ warrent.ml.run {
 		header Cache-Control "no-store"
 	}
 
+	redir /deck /deck/ 302
+	handle_path /deck/* {
+		# The finals deck: one self-contained page with inline script, fonts and a recording.
+		root * /srv/warrant-deck
+		header >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data:; media-src 'self'; frame-ancestors 'none'"
+		header Cache-Control "no-cache"
+		file_server
+	}
+
 	handle {
 		reverse_proxy 127.0.0.1:8180
 	}
+
+	# The app loads only its own scripts, styles and API. The deck sets its own policy above.
+	@app not path /deck/*
+	header @app Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
 	header {
 		Strict-Transport-Security "max-age=31536000"
@@ -32,8 +45,6 @@ warrent.ml.run {
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
-		# The app loads only its own scripts, styles and API. No third-party origins.
-		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		-Server
 	}
 	log {
